@@ -1,5 +1,7 @@
 # CourseShelf
 
+For the standalone iPhone edition see [Build, installation and profile transfer](IPHONE.md).
+
 A private Windows study desk for dl_coursera downloads. CourseShelf reads the course folders next to this checkout. The only runtime services are a Node process bound to 127.0.0.1 and a Windows PowerShell child for PotPlayer messages. Both exit with the app. All UI libraries are served locally.
 
 ## Daily use
@@ -41,3 +43,4 @@ Unit tests create synthetic fixtures under .local. Playwright runs headless Edge
 - The PotPlayer bridge uses WM_USER queries and WM_COPYDATA replies for the current path. Progress is attached only to an indexed path. The bridge never reads player memory or changes player configuration. Startup, seeking and subtitle selection are affected by the player version, keyframes and current settings. Single-file launches pass a subtitle path. M3U8 queues use PotPlayer's own subtitle matching. Native speed is not reported. Multiple instances, unsupported builds, missing callbacks or an abruptly closed player can prevent synchronization or final completion. Use manual completion or browser playback as needed.
 - No Coursera answer keys are inferred. A local .quiz JSON file may contain a questions array of objects with prompt, options (strings), multiple (boolean), optional correct (zero-based indices) and explanation. Scores require valid keys for all questions. Ordinary downloaded activities use the original instructions and manual completion.
 - Course metadata and duration estimates reflect available files only. Remaining video time excludes reading time. A reading's saved scroll offset can shift with font size or viewport changes. No cloud sync, credential access, remote content requests or download manager is included.
+

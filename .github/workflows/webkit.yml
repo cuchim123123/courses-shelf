@@ -1,0 +1,26 @@
+name: Mobile WebKit regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['web/**','ios/*.js','ios/*.css','tests/phone.js','.github/workflows/webkit.yml']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - run: node ios/bundle.js
+      - run: node tests/phone.js
+        env:
+          CHANNEL: webkit
+
