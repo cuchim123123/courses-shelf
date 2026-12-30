@@ -1,4 +1,5 @@
 $ErrorActionPreference='Stop'
+[Console]::InputEncoding=New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
 using System;

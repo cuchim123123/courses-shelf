@@ -1,305 +1,1355 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],app=$('#app'),dialog=$('dialog')
-let courses,lessons,stats,issues,detected,root,state,revision,p,page='Home',current,course,query='',filter='All courses',sort='Library order',tab='Transcript',busy=false,dirty=false,timer,native={},lastInput=0,lastTime=0,lastTick=Date.now(),follow=true,seekAfter,scanPending=false
-const esc=x=>String(x??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const icon=x=>`<i data-lucide="${x}"></i>`,icons=()=>lucide.createIcons()
-const btn=(action,label='',ico='',cls='',title='')=>`<button class="${cls}" data-do="${esc(action)}" title="${esc(title||label)}" aria-label="${esc(title||label)}">${ico?icon(ico):''}${esc(label)}</button>`
-const opts=(items,value)=>items.map(x=>`<option ${x===value?'selected':''}>${esc(x)}</option>`).join('')
-const clock=s=>new Date(Math.max(0,s||0)*1000).toISOString().slice(s>=3600?11:14,19)
-const minutes=s=>s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s>=60?Math.floor(s/60)+' min':Math.floor(s)+' sec'
-const date=(n=0)=>{let d=new Date();d.setDate(d.getDate()-n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
-const get=id=>lessons.find(l=>l.id===id),parent=id=>courses.find(c=>c.id===id),prog=l=>state.progress[l.id]||{},flag=c=>state.flags[c.id]||{},done=l=>prog(l).done,pct=list=>Math.round(100*list.filter(done).length/(list.length||1)),recent=c=>Math.max(0,...c.lessons.map(l=>prog(l).at||0))
-const bar=n=>`<div class="bar"><div style="width:${n}%"></div></div>`
-const uid=()=>crypto.randomUUID()
-let toastTimer
-function toast(msg){let o=$('output');o.hidden=false;o.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>o.hidden=true,4800)}
-async function api(url,data){let r=await fetch('/'+url,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:JSON.stringify(data).length<50000});let v=await r.json();if(!r.ok)throw Error(v.error);return v}
-function save(delay=180){dirty=true;clearTimeout(timer);timer=setTimeout(flush,delay)}
-async function flush(){if(busy||!dirty)return
-busy=true;dirty=false
-try{revision=(await api('save',{state,revision})).revision}
-catch(e){dirty=true;toast('Unsaved · '+e.message);busy=false;return}
-busy=false;if(dirty)flush()}
-window.addEventListener('pagehide',flush)
-function modal(title,body){dialog.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${btn('close','','x','','Close')}</div>${body}`;dialog.showModal();icons()}
-const pages=[['Home','house'],['Library','library-big'],['Roadmaps','route'],['Notes','notebook-pen'],['Bookmarks','bookmark'],['Activity','chart-no-axes-column']]
-function theme(){document.documentElement.dataset.theme=p.theme||'Light'}
-function render(){
-theme()
-if(page==='Study')return study()
-if(media){media.pause();media.removeAttribute('src');media.load();media=null}
-current=null
-app.innerHTML=`<aside><div class="brand">${icon('library-big')} CourseShelf</div><nav>${pages.map(([n,i])=>btn('page:'+n,n,i,page===n?'selected':'')).join('')}</nav><div class="bottom">${btn('refresh','Rescan library','refresh-cw')+btn('page:Settings','Settings','settings',page==='Settings'?'selected':'')+btn('quit','Exit CourseShelf','log-out')}</div></aside>
-<main><header><label class="search">${icon('search')}<input id="global" placeholder="Search courses, notes and transcripts" value="${esc(page==='Search'?query:'')}"><kbd>/</kbd></label>${btn('theme','',p.theme==='Dark'?'sun':'moon','','Switch theme')}<span class="online">● &nbsp; Local library</span></header>
-<section><div class="row"><h1>${page==='Home'?'Study overview':esc(page)}</h1>${page==='Home'?`<span>${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</span>`:''}</div><div id="body"></div></section></main>`
-$('#body').className=page.toLowerCase()+'-page';$('#body').innerHTML=({Home:home,Library:library,Roadmaps:roadmaps,Notes:()=>notes(false),Bookmarks:()=>notes(true),Activity:activity,Settings:settings,Search:search})[page]()
-icons();window.scrollTo(0,0)
-if(page==='Library')cards()
-if(page==='Search')searchHits()
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)],
+  app = $("#app"),
+  dialog = $("dialog");
+let courses,
+  lessons,
+  stats,
+  issues,
+  detected,
+  root,
+  state,
+  revision,
+  p,
+  page = "Home",
+  current,
+  course,
+  query = "",
+  filter = "All courses",
+  sort = "Library order",
+  tab = "Transcript",
+  busy = false,
+  dirty = false,
+  timer,
+  native = {},
+  lastInput = 0,
+  lastTime = 0,
+  lastTick = Date.now(),
+  follow = true,
+  seekAfter,
+  scanPending = false;
+const esc = (x) =>
+  String(x ?? "").replace(
+    /[&<>"']/g,
+    (x) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        x
+      ],
+  );
+const icon = (x) => `<i data-lucide="${x}"></i>`,
+  icons = () => lucide.createIcons();
+const btn = (action, label = "", ico = "", cls = "", title = "") =>
+  `<button class="${cls}" data-do="${esc(action)}" title="${esc(title || label)}" aria-label="${esc(title || label)}">${ico ? icon(ico) : ""}${esc(label)}</button>`;
+const opts = (items, value) =>
+  items
+    .map((x) => `<option ${x === value ? "selected" : ""}>${esc(x)}</option>`)
+    .join("");
+const clock = (s) =>
+  new Date(Math.max(0, s || 0) * 1000)
+    .toISOString()
+    .slice(s >= 3600 ? 11 : 14, 19);
+const minutes = (s) =>
+  s >= 3600
+    ? Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m"
+    : s >= 60
+      ? Math.floor(s / 60) + " min"
+      : Math.floor(s) + " sec";
+const date = (n = 0) => {
+  let d = new Date();
+  d.setDate(d.getDate() - n);
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0"),
+  ].join("-");
+};
+const get = (id) => lessons.find((l) => l.id === id),
+  parent = (id) => courses.find((c) => c.id === id),
+  prog = (l) => state.progress[l.id] || {},
+  flag = (c) => state.flags[c.id] || {},
+  done = (l) => prog(l).done,
+  pct = (list) =>
+    Math.round((100 * list.filter(done).length) / (list.length || 1)),
+  recent = (c) => Math.max(0, ...c.lessons.map((l) => prog(l).at || 0));
+const bar = (n) => `<div class="bar"><div style="width:${n}%"></div></div>`;
+const uid = () => crypto.randomUUID();
+let toastTimer;
+function toast(msg) {
+  let o = $("output");
+  o.hidden = false;
+  o.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (o.hidden = true), 4800);
 }
-function art(){return `<svg class="art" viewBox="0 0 440 210" aria-hidden="true"><circle cx="290" cy="75" r="49" fill="#eda566"/><path fill="#accabb" d="M0 210Q105 45 207 99T440 45V210Z"/><path fill="#699d87" d="M0 210Q90 99 210 140T440 73V210Z"/><path fill="#34735f" d="M70 210Q240 165 335 120T440 138V210Z"/><path fill="#154c41" d="M0 210Q110 133 204 173T440 151V210Z"/><path fill="#f6d7a3" d="M170 210Q312 179 258 163T325 130Q256 150 286 158T227 210Z"/>${[105,135,373,410,350,78].map((x,i)=>`<path transform="translate(${x} ${[180,186,170,183,163,190][i]}) scale(${[.9,.55,.8,1.35,.5,.42][i]})" fill="#103f37" d="M0 0v-15h-24l12-25h-7l12-22h-5L0-101 12-62H7L19-40H12L24-15H4V0Z"/>`).join('')}<path stroke="#285e52" fill="none" stroke-width="2" d="M155 53q7-2 12 5q3-8 12-9m17 18q6-1 10 4q2-6 9-7"/></svg>`}
-function cover(c){
-let i=courses.indexOf(c),k=['database','cloud','boxes','container','layers','network','sparkles','binary','leaf','braces','server','box','workflow','blocks','code-xml','component','coffee','activity','git-fork','shield-check','cloud-cog'][i%21]
-return `<div class="cover" style="--h:${[170,213,24,198,255,135,341][i%7]}">${icon(k)}<b>${String(i+1).padStart(2,'0')}</b></div>`}
-function card(c){let n=pct(c.lessons),f=flag(c),s=c.lessons.reduce((a,l)=>a+(done(l)?0:Math.max(0,(l.duration||0)-(prog(l).time||0))),0)
-return `<article class="card">${cover(c)}<div class="info"><small>${esc(c.group||c.provider||'Course')}</small><h3><button data-do="course:${c.id}">${esc(c.name)}</button></h3><span>${c.lessons.length} lessons ${s?' · '+minutes(s)+' video left':''}</span>${bar(n)}<div class="row"><small>${n===100?'Completed':recent(c)||n?'In progress':'Not started'}</small><b>${n}%</b></div></div><div class="tools">${btn('fav:'+c.id,'','star',f.fav?'starred':'','Favorite')+btn('organize:'+c.id,'','ellipsis','','Organize course')}</div></article>`}
-function home(){
-let recentList=courses.filter(c=>!flag(c).archive).sort((a,b)=>recent(b)-recent(a)),l=recentList.flatMap(c=>c.lessons).filter(l=>prog(l).at).sort((a,b)=>prog(b).at-prog(a).at)[0]
-let c=l?parent(l.course):recentList.find(c=>flag(c).pin)||recentList[0]
-if(!c)return '<p>No active courses. Check the Library archive or rescan.</p>'
-let next=l&&!done(l)?l:c.lessons.find(x=>!done(x))||c.lessons[0]
-return `<div class="hero">${art()}<div><small>${l?'Continue learning':'Start learning'}</small><h2>${esc(c.name)}</h2><p>${esc(next.name)} ${prog(next).time?' · '+clock(prog(next).time):''}</p>${btn('open:'+next.id,l?'Resume lesson':'Start first lesson','play','primary')} ${btn('course:'+c.id,'Curriculum','list')}</div></div>
-${numbers()}${state.paths.length?pathCard(state.paths[0],true):''}<div class="row"><h2>${recentList.filter(recent).length?'Recently studied':'From your library'}</h2>${btn('page:Library','All '+courses.length+' courses','arrow-right')}</div><div class="grid">${recentList.slice(0,3).map(card).join('')}</div>`}
-function numbers(){let days=state.activity,week=Array.from({length:7},(_,i)=>days[date(i)]||0),streak=0
-while(days[date(streak+(days[date()]?0:1))])streak++
-return `<div class="numbers">${[['clock-3',minutes(week[0]),'Today'],['calendar-days',minutes(week.reduce((a,b)=>a+b)),'Last 7 days'],['circle-check',lessons.filter(done).length,'Lessons done'],['flame',streak+(streak===1?' day':' days'),'Current streak']].map(([i,v,k])=>`<div>${icon(i)}<div><strong>${v}</strong><span>${k}</span></div></div>`).join('')}</div>`}
-function activity(){return numbers()+`<h2>Study history</h2><p>${courses.filter(c=>pct(c.lessons)===100).length} courses completed · ${lessons.filter(done).length} of ${lessons.length} lessons</p><div class="panel">${Object.keys(state.activity).sort().reverse().map(d=>`<div class="row">${d} <b>${minutes(state.activity[d])}</b></div>${bar(Math.min(100,state.activity[d]/36))}`).join('')||'Active study time will appear here.'}</div>`}
-function library(){let filters=['All courses','Favorites','Pinned','Not started','In progress','Completed','Archived',...new Set(courses.flatMap(c=>[c.group,...(flag(c).collections||[])]).filter(Boolean))]
-return `<div class="row wrap"><input id="find" placeholder="Filter courses" value="${esc(query)}"><select id="filter">${opts(filters,filter)}</select><select id="sort">${opts(['Library order','Title','Recent','Progress'],sort)}</select>${btn('view','',p.list?'grid-2x2':'list','','Change layout')}</div><div id="cards"></div>`}
-function cards(){let cs=courses.filter(c=>{let f=flag(c),n=pct(c.lessons);return [c.name,c.group,c.description].join(' ').toLowerCase().includes(query.toLowerCase())&&(filter==='Archived'?f.archive:!f.archive&&({'All courses':true,Favorites:f.fav,Pinned:f.pin,'Not started':!recent(c)&&!n,'In progress':(recent(c)||n)&&n<100,Completed:n===100}[filter]||c.group===filter||f.collections?.includes(filter)))}).sort((a,b)=>(+!!flag(b).pin- +!!flag(a).pin)||({Title:a.name.localeCompare(b.name),Recent:recent(b)-recent(a),Progress:pct(b.lessons)-pct(a.lessons)}[sort]||0))
-$('#cards').innerHTML=`<p>${cs.length} courses</p><div class="grid ${p.list?'list':''}">${cs.map(card).join('')||'No matching courses.'}</div>`;icons()}
-function curriculum(c){return Object.entries(Object.groupBy(c.lessons,l=>l.module)).map(([m,list],i)=>`<details ${list.includes(current)||(!current&&!i)?'open':''}><summary>${i+1}. ${esc(m)} <small>${list.filter(done).length}/${list.length}</small></summary>${list.map((l,j)=>(l.section&&l.section!==list[j-1]?.section?`<small>${esc(l.section)}</small>`:'')+btn('open:'+l.id,l.name,done(l)?'circle-check':l.kind==='Video'?'circle-play':'file-text',current===l?'selected':'',l.kind+' · '+(l.duration?clock(l.duration):l.file.name))).join('')}</details>`).join('')}
-function outline(c){modal(c.name,`<p>${esc(c.group)} ${esc(c.description)}</p>${bar(pct(c.lessons))}<p>${c.lessons.filter(done).length} / ${c.lessons.length} complete</p>${btn('open:'+(c.lessons.find(l=>!done(l))||c.lessons[0]).id,'Continue','play','primary')}${btn('organize:'+c.id,'Organize','folder')}<div class="outline">${curriculum(c)}</div>`)}
-let tracks=[],second=[],activeCue=-1,media,mode,chosen,openedAt=0
-function openLesson(l,time){
-if(media&&current&&media.currentTime>0){prog(current).time=media.currentTime;save()}
-if(!l)return toast('This lesson is no longer indexed')
-dialog.close();current=l;course=parent(l.course);page='Study';mode=p.player||'PotPlayer';chosen=l.subs.find(s=>s.lang===p.lang)||l.subs[0];seekAfter=time
-state.progress[l.id]={...prog(l),at:Date.now()};save();render()
+async function api(url, data) {
+  let r = await fetch(
+    "/" + url,
+    data === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+          keepalive: JSON.stringify(data).length < 50000,
+        },
+  );
+  let v = await r.json();
+  if (!r.ok) throw Error(v.error);
+  return v;
 }
-async function study(){
-if(media){media.pause();media.removeAttribute('src');media.load()}
-let l=current,isVideo=l.kind==='Video',pot=isVideo&&mode==='PotPlayer'
-media=null;tracks=[];second=[];activeCue=-1;lastTime=0;lastInput=0;openedAt=Date.now()
-app.innerHTML=`<div class="study ${p.focus?'focus':''} ${p.collapse?'collapsed':''} ${pot?'companion':''}">
-<header>${btn('back','','arrow-left','','Library')+btn('collapse','','panel-left','','Toggle curriculum')}<b>${esc(course.name)}</b>${btn('focus','','maximize','','Focus mode (F)')+btn('prev','','chevron-left','','Previous (Alt + Left)')+btn('next','','chevron-right','','Next (Alt + Right)')+btn('complete',done(l)?'Completed':'Mark complete','check','primary')}</header>
+function save(delay = 180) {
+  dirty = true;
+  clearTimeout(timer);
+  timer = setTimeout(flush, delay);
+}
+async function flush() {
+  if (busy || !dirty) return;
+  busy = true;
+  dirty = false;
+  try {
+    revision = (await api("save", { state, revision })).revision;
+  } catch (e) {
+    dirty = true;
+    toast("Unsaved · " + e.message);
+    busy = false;
+    return;
+  }
+  busy = false;
+  if (dirty) flush();
+}
+window.addEventListener("pagehide", flush);
+function highlightNotes() {
+  for (let c of $$(".note pre code:not([data-highlighted])"))
+    hljs.highlightElement(c);
+}
+function modal(title, body) {
+  dialog.innerHTML = `<div class="row"><h2>${esc(title)}</h2>${btn("close", "", "x", "", "Close")}</div>${body}`;
+  dialog.showModal();
+  icons();
+}
+const pages = [
+  ["Home", "house"],
+  ["Library", "library-big"],
+  ["Roadmaps", "route"],
+  ["Notes", "notebook-pen"],
+  ["Bookmarks", "bookmark"],
+  ["Activity", "chart-no-axes-column"],
+];
+function theme() {
+  document.documentElement.dataset.theme = p.theme || "Light";
+}
+function render() {
+  theme();
+  if (page === "Study") return study();
+  if (media) {
+    media.pause();
+    media.removeAttribute("src");
+    media.load();
+    media = null;
+  }
+  current = null;
+  app.innerHTML = `<aside><div class="brand">${icon("library-big")} CourseShelf</div><nav>${pages.map(([n, i]) => btn("page:" + n, n, i, page === n ? "selected" : "")).join("")}</nav><div class="bottom">${btn("refresh", "Rescan library", "refresh-cw") + btn("page:Settings", "Settings", "settings", page === "Settings" ? "selected" : "") + btn("quit", "Exit CourseShelf", "log-out")}</div></aside>
+<main><header><label class="search">${icon("search")}<input id="global" placeholder="Search courses, notes and transcripts" value="${esc(page === "Search" ? query : "")}"><kbd>/</kbd></label>${btn("theme", "", p.theme === "Dark" ? "sun" : "moon", "", "Switch theme")}<span class="online">● &nbsp; Local library</span></header>
+<section><div class="row"><h1>${page === "Home" ? "Study overview" : esc(page)}</h1>${page === "Home" ? `<span>${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>` : ""}</div><div id="body"></div></section></main>`;
+  $("#body").className = page.toLowerCase() + "-page";
+  $("#body").innerHTML = {
+    Home: home,
+    Library: library,
+    Roadmaps: roadmaps,
+    Notes: () => notes(false),
+    Bookmarks: () => notes(true),
+    Activity: activity,
+    Settings: settings,
+    Search: search,
+  }[page]();
+  icons();
+  highlightNotes();
+  window.scrollTo(0, 0);
+  if (page === "Library") cards();
+  if (page === "Search") searchHits();
+}
+function art() {
+  return `<svg class="art" viewBox="0 0 440 210" aria-hidden="true"><circle cx="290" cy="75" r="49" fill="#eda566"/><path fill="#accabb" d="M0 210Q105 45 207 99T440 45V210Z"/><path fill="#699d87" d="M0 210Q90 99 210 140T440 73V210Z"/><path fill="#34735f" d="M70 210Q240 165 335 120T440 138V210Z"/><path fill="#154c41" d="M0 210Q110 133 204 173T440 151V210Z"/><path fill="#f6d7a3" d="M170 210Q312 179 258 163T325 130Q256 150 286 158T227 210Z"/>${[105, 135, 373, 410, 350, 78].map((x, i) => `<path transform="translate(${x} ${[180, 186, 170, 183, 163, 190][i]}) scale(${[0.9, 0.55, 0.8, 1.35, 0.5, 0.42][i]})" fill="#103f37" d="M0 0v-15h-24l12-25h-7l12-22h-5L0-101 12-62H7L19-40H12L24-15H4V0Z"/>`).join("")}<path stroke="#285e52" fill="none" stroke-width="2" d="M155 53q7-2 12 5q3-8 12-9m17 18q6-1 10 4q2-6 9-7"/></svg>`;
+}
+function cover(c) {
+  let i = courses.indexOf(c),
+    k = [
+      "database",
+      "cloud",
+      "boxes",
+      "container",
+      "layers",
+      "network",
+      "sparkles",
+      "binary",
+      "leaf",
+      "braces",
+      "server",
+      "box",
+      "workflow",
+      "blocks",
+      "code-xml",
+      "component",
+      "coffee",
+      "activity",
+      "git-fork",
+      "shield-check",
+      "cloud-cog",
+    ][i % 21];
+  return `<div class="cover" style="--h:${[170, 213, 24, 198, 255, 135, 341][i % 7]}">${icon(k)}<b>${String(i + 1).padStart(2, "0")}</b></div>`;
+}
+function card(c) {
+  let n = pct(c.lessons),
+    f = flag(c),
+    s = c.lessons.reduce(
+      (a, l) =>
+        a +
+        (done(l) ? 0 : Math.max(0, (l.duration || 0) - (prog(l).time || 0))),
+      0,
+    );
+  return `<article class="card">${cover(c)}<div class="info"><small>${esc(c.group || c.provider || "Course")}</small><h3><button data-do="course:${c.id}">${esc(c.name)}</button></h3><span>${c.lessons.length} lessons ${s ? " · " + minutes(s) + " video left" : ""}</span>${bar(n)}<div class="row"><small>${n === 100 ? "Completed" : recent(c) || n ? "In progress" : "Not started"}</small><b>${n}%</b></div></div><div class="tools">${btn("fav:" + c.id, "", "star", f.fav ? "starred" : "", "Favorite") + btn("organize:" + c.id, "", "ellipsis", "", "Organize course")}</div></article>`;
+}
+function home() {
+  let recentList = courses
+      .filter((c) => !flag(c).archive)
+      .sort((a, b) => recent(b) - recent(a)),
+    l = recentList
+      .flatMap((c) => c.lessons)
+      .filter((l) => prog(l).at)
+      .sort((a, b) => prog(b).at - prog(a).at)[0];
+  let c = l
+    ? parent(l.course)
+    : recentList.find((c) => flag(c).pin) || recentList[0];
+  if (!c)
+    return "<p>No active courses. Check the Library archive or rescan.</p>";
+  let next =
+    l && !done(l) ? l : c.lessons.find((x) => !done(x)) || c.lessons[0];
+  return `<div class="hero">${art()}<div><small>${l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><p>${esc(next.name)} ${prog(next).time ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
+${numbers()}${state.paths.length ? pathCard(state.paths[0], true) : ""}<div class="row"><h2>${recentList.filter(recent).length ? "Recently studied" : "From your library"}</h2>${btn("page:Library", "All " + courses.length + " courses", "arrow-right")}</div><div class="grid">${recentList.slice(0, 3).map(card).join("")}</div>`;
+}
+function numbers() {
+  let days = state.activity,
+    week = Array.from({ length: 7 }, (_, i) => days[date(i)] || 0),
+    streak = 0;
+  while (days[date(streak + (days[date()] ? 0 : 1))]) streak++;
+  return `<div class="numbers">${[
+    ["clock-3", minutes(week[0]), "Today"],
+    ["calendar-days", minutes(week.reduce((a, b) => a + b)), "Last 7 days"],
+    ["circle-check", lessons.filter(done).length, "Lessons done"],
+    ["flame", streak + (streak === 1 ? " day" : " days"), "Current streak"],
+  ]
+    .map(
+      ([i, v, k]) =>
+        `<div>${icon(i)}<div><strong>${v}</strong><span>${k}</span></div></div>`,
+    )
+    .join("")}</div>`;
+}
+function activity() {
+  return (
+    numbers() +
+    `<h2>Study history</h2><p>${courses.filter((c) => pct(c.lessons) === 100).length} courses completed · ${lessons.filter(done).length} of ${lessons.length} lessons</p><div class="panel">${
+      Object.keys(state.activity)
+        .sort()
+        .reverse()
+        .map(
+          (d) =>
+            `<div class="row">${d} <b>${minutes(state.activity[d])}</b></div>${bar(Math.min(100, state.activity[d] / 36))}`,
+        )
+        .join("") || "Active study time will appear here."
+    }</div>`
+  );
+}
+function library() {
+  let filters = [
+    "All courses",
+    "Favorites",
+    "Pinned",
+    "Not started",
+    "In progress",
+    "Completed",
+    "Archived",
+    ...new Set(
+      courses
+        .flatMap((c) => [c.group, ...(flag(c).collections || [])])
+        .filter(Boolean),
+    ),
+  ];
+  return `<div class="row wrap"><input id="find" placeholder="Filter courses" value="${esc(query)}"><select id="filter">${opts(filters, filter)}</select><select id="sort">${opts(["Library order", "Title", "Recent", "Progress"], sort)}</select>${btn("view", "", p.list ? "grid-2x2" : "list", "", "Change layout")}</div><div id="cards"></div>`;
+}
+function cards() {
+  let cs = courses
+    .filter((c) => {
+      let f = flag(c),
+        n = pct(c.lessons);
+      return (
+        [c.name, c.group, c.description]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase()) &&
+        (filter === "Archived"
+          ? f.archive
+          : !f.archive &&
+            ({
+              "All courses": true,
+              Favorites: f.fav,
+              Pinned: f.pin,
+              "Not started": !recent(c) && !n,
+              "In progress": (recent(c) || n) && n < 100,
+              Completed: n === 100,
+            }[filter] ||
+              c.group === filter ||
+              f.collections?.includes(filter)))
+      );
+    })
+    .sort(
+      (a, b) =>
+        +!!flag(b).pin - +!!flag(a).pin ||
+        {
+          Title: a.name.localeCompare(b.name),
+          Recent: recent(b) - recent(a),
+          Progress: pct(b.lessons) - pct(a.lessons),
+        }[sort] ||
+        0,
+    );
+  $("#cards").innerHTML =
+    `<p>${cs.length} courses</p><div class="grid ${p.list ? "list" : ""}">${cs.map(card).join("") || "No matching courses."}</div>`;
+  icons();
+}
+function curriculum(c) {
+  return Object.entries(Object.groupBy(c.lessons, (l) => l.module))
+    .map(
+      ([m, list], i) =>
+        `<details ${list.includes(current) || (!current && !i) ? "open" : ""}><summary>${i + 1}. ${esc(m)} <small>${list.filter(done).length}/${list.length}</small></summary>${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<small>${esc(l.section)}</small>` : "") + btn("open:" + l.id, l.name, done(l) ? "circle-check" : l.kind === "Video" ? "circle-play" : "file-text", current === l ? "selected" : "", l.kind + " · " + (l.duration ? clock(l.duration) : l.file.name))).join("")}</details>`,
+    )
+    .join("");
+}
+function outline(c) {
+  modal(
+    c.name,
+    `<p>${esc(c.group)} ${esc(c.description)}</p>${bar(pct(c.lessons))}<p>${c.lessons.filter(done).length} / ${c.lessons.length} complete</p>${btn("open:" + (c.lessons.find((l) => !done(l)) || c.lessons[0]).id, "Continue", "play", "primary")}${btn("organize:" + c.id, "Organize", "folder")}<div class="outline">${curriculum(c)}</div>`,
+  );
+}
+let tracks = [],
+  second = [],
+  activeCue = -1,
+  media,
+  mode,
+  chosen,
+  openedAt = 0;
+function openLesson(l, time) {
+  if (media && current && media.currentTime > 0) {
+    prog(current).time = media.currentTime;
+    save();
+  }
+  if (!l) return toast("This lesson is no longer indexed");
+  dialog.close();
+  current = l;
+  course = parent(l.course);
+  page = "Study";
+  mode = p.player || "PotPlayer";
+  chosen = l.subs.find((s) => s.lang === p.lang) || l.subs[0];
+  seekAfter = time;
+  state.progress[l.id] = { ...prog(l), at: Date.now() };
+  save();
+  render();
+}
+async function study() {
+  if (media) {
+    media.pause();
+    media.removeAttribute("src");
+    media.load();
+  }
+  let l = current,
+    isVideo = l.kind === "Video",
+    pot = isVideo && mode === "PotPlayer";
+  media = null;
+  tracks = [];
+  second = [];
+  activeCue = -1;
+  lastTime = 0;
+  lastInput = 0;
+  openedAt = Date.now();
+  app.innerHTML = `<div class="study ${p.focus ? "focus" : ""} ${p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
+<header>${btn("back", "", "arrow-left", "", "Library") + btn("collapse", "", "panel-left", "", "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + btn("complete", done(l) ? "Completed" : "Mark complete", "check", "primary")}</header>
 <div class="workspace"><div class="outline"><h3>Curriculum</h3>${bar(pct(course.lessons))}${curriculum(course)}</div>
 <div class="lesson"><small>${esc(l.module)} / ${esc(l.kind)}</small><h2>${esc(l.name)}</h2>
-${isVideo?`<div class="row wrap">${btn('player',pot?'Use browser':'Use PotPlayer','monitor-play')}${pot?`<select id="scope">${opts(['Lesson','Module','Course'])}</select>`:`<select id="speed">${opts(['0.5','0.75','1','1.25','1.5','1.75','2','2.5'].map(x=>x+'×'),(p.speed||1)+'×')}</select>`}${l.subs.length?`<select id="language">${opts(l.subs.map(s=>s.lang),chosen.lang)}</select>`:''}</div>`:`<div class="row">${btn('smaller','A−')+btn('larger','A+')+btn('width','Reading width','move-horizontal')}</div>`}
-<div id="content">${pot?`<div class="native"><div class="row">${btn('play','Open in PotPlayer','play','primary')}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for matching media</p>${bar(0)}</div>`:isVideo?`<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>`:''}</div>
-<div class="row wrap">${btn('bookmark','Bookmark','bookmark')+btn('newnote','Add note','pen-line')}${isVideo&&!pot?btn('rewind','−'+(p.skip||10)+'s')+btn('forward','+'+(p.skip||10)+'s'):''}</div>
+${
+  isVideo
+    ? `<div class="row wrap">${btn("player", pot ? "Use browser" : "Use PotPlayer", "monitor-play")}${
+        pot
+          ? `<select id="scope">${opts(["Lesson", "Module", "Course"])}</select>`
+          : `<select id="speed">${opts(
+              ["0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.5"].map(
+                (x) => x + "×",
+              ),
+              (p.speed || 1) + "×",
+            )}</select>`
+      }${
+        l.subs.length
+          ? `<select id="language">${opts(
+              l.subs.map((s) => s.lang),
+              chosen.lang,
+            )}</select>`
+          : ""
+      }</div>`
+    : `<div class="row">${btn("smaller", "A−") + btn("larger", "A+") + btn("width", "Reading width", "move-horizontal")}</div>`
+}
+<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for matching media</p>${bar(0)}</div>` : isVideo ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
+<div class="row wrap">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
 <div id="companion"></div></div>
-<div class="side" style="width:${+p.side||355}px"><div id="grip"></div><div class="row tabs">${['Transcript','Notes','Files'].map(t=>btn('tab:'+t,t)).join('')}</div><div id="panel"></div></div></div></div>`
-icons();$('.outline .selected')?.scrollIntoView({block:'nearest'})
-$('#grip').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);e.target.onpointermove=x=>{p.side=Math.min(innerWidth*.55,Math.max(275,innerWidth-x.clientX));$('.side').style.width=p.side+'px'};e.target.onpointerup=()=>{e.target.onpointermove=null;save()}}
-if(!isVideo)tab='Notes';else if(tab==='Files'||tab==='Notes')tab='Transcript'
-if(pot)tab='Transcript'
-panel()
-if(isVideo&&!pot){
-let v=media=$('video')
-v.volume=p.volume??.8;v.playbackRate=p.speed||1
-v.onvolumechange=()=>{p.volume=v.volume;save()}
-v.onloadedmetadata=()=>{v.currentTime=seekAfter??(done(l)?0:prog(l).time||0);seekAfter=undefined;lastTime=v.currentTime}
-v.onended=()=>{prog(l).done=true;save();if(p.autoplay&&neighbor(1)?.kind==='Video'){openLesson(neighbor(1));media?.play().catch(()=>toast('Press play to continue'))}else completion()}
-v.onerror=()=>toast('Browser cannot play this file. Try PotPlayer.')
-v.ontimeupdate=()=>highlight(v.currentTime)
-document.documentElement.style.setProperty('--caption',(+p.caption||20)+'px')
-document.documentElement.style.setProperty('--ink',p.ink==='Yellow'?'yellow':'white')
+<div class="side" style="width:${+p.side || 355}px"><div id="grip"></div><div class="row tabs">${["Transcript", "Notes", "Files"].map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
+  icons();
+  $(".outline .selected")?.scrollIntoView({ block: "nearest" });
+  $("#grip").onpointerdown = (e) => {
+    e.target.setPointerCapture(e.pointerId);
+    e.target.onpointermove = (x) => {
+      p.side = Math.min(
+        innerWidth * 0.55,
+        Math.max(275, innerWidth - x.clientX),
+      );
+      $(".side").style.width = p.side + "px";
+    };
+    e.target.onpointerup = () => {
+      e.target.onpointermove = null;
+      save();
+    };
+  };
+  if (!isVideo) tab = "Notes";
+  else tab = "Transcript";
+  if (pot) tab = "Notes";
+  panel();
+  if (isVideo && !pot) {
+    let v = (media = $("video"));
+    v.volume = p.volume ?? 0.8;
+    v.playbackRate = p.speed || 1;
+    v.onvolumechange = () => {
+      p.volume = v.volume;
+      save();
+    };
+    v.onloadedmetadata = () => {
+      v.currentTime = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
+      seekAfter = undefined;
+      lastTime = v.currentTime;
+    };
+    v.onended = () => {
+      prog(l).done = true;
+      save();
+      if (p.autoplay && neighbor(1)?.kind === "Video") {
+        openLesson(neighbor(1));
+        media?.play().catch(() => toast("Press play to continue"));
+      } else completion();
+    };
+    v.onerror = () => toast("Browser cannot play this file. Try PotPlayer.");
+    v.ontimeupdate = () => highlight(v.currentTime);
+    document.documentElement.style.setProperty(
+      "--caption",
+      (+p.caption || 20) + "px",
+    );
+    document.documentElement.style.setProperty(
+      "--ink",
+      p.ink === "Yellow" ? "yellow" : "white",
+    );
+  }
+  if (!isVideo) await reading(l);
+  if (chosen && current === l) await captions(l);
+  if (pot && seekAfter != null && current === l) {
+    let t = seekAfter;
+    seekAfter = undefined;
+    launch(t);
+  }
 }
-if(!isVideo)await reading(l)
-if(chosen&&current===l)await captions(l)
-if(pot&&seekAfter!=null&&current===l){let t=seekAfter;seekAfter=undefined;launch(t)}
+async function captions(l) {
+  let s = chosen,
+    rows = await api("file/" + s.id);
+  if (current !== l || s !== chosen) return;
+  tracks = rows;
+  activeCue = -1;
+  if (media) {
+    let t = media.addTextTrack("subtitles", s.lang);
+    t.mode = p.captions === false ? "hidden" : "showing";
+    for (let x of rows) t.addCue(new VTTCue(x.a, x.b, x.v));
+  }
+  panel();
 }
-async function captions(l){
-let s=chosen,rows=await api('file/'+s.id);if(current!==l||s!==chosen)return
-tracks=rows;activeCue=-1
-if(media){let t=media.addTextTrack('subtitles',s.lang);t.mode=p.captions===false?'hidden':'showing';for(let x of rows)t.addCue(new VTTCue(x.a,x.b,x.v))}
-panel()}
-async function pdf(f,el){
-el.innerHTML='<p>Opening PDF…</p>'
-let lib=await import('/pdf.mjs')
-lib.GlobalWorkerOptions.workerSrc='/pdf.worker.mjs'
-let loading=lib.getDocument({url:'/file/'+f.id,isEvalSupported:false,enableXfa:false,useSystemFonts:true})
-let doc
-try{doc=await loading.promise}catch{el.textContent='Cannot load this PDF. Save a copy from Files to open it locally.';return}
-let l=current,pos=prog(l).pages??={},num=Math.max(1,Math.min(doc.numPages,+pos[f.id]||1)),zoom=1
-el.innerHTML='<div class="pdf"><div class="row"><button aria-label="Previous page">‹</button><strong></strong><button aria-label="Next page">›</button><button>−</button><button>+</button></div><div class="paper"></div></div>'
-let box=el.querySelector('.paper'),sequence=0
-async function show(){
-let serial=++sequence
-el.querySelector('strong').textContent=num+' / '+doc.numPages
-pos[f.id]=num;save()
-let page=await doc.getPage(num),canvas=document.createElement('canvas'),scale=Math.min(3,2*zoom*box.clientWidth/page.getViewport({scale:1}).width),viewport=page.getViewport({scale})
-canvas.width=viewport.width;canvas.height=viewport.height;canvas.style.width=zoom*100+'%'
-await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
-if(serial===sequence){box.replaceChildren(canvas);box.scrollTop=0}}
-el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(i<2)num=Math.max(1,Math.min(doc.numPages,num+(i?1:-1)));else zoom=Math.max(.5,Math.min(3,zoom+(i===2?-.25:.25)));lastInput=Date.now();show()})
-box.onwheel=()=>lastInput=Date.now()
-await show()
+async function pdf(f, el) {
+  el.innerHTML = "<p>Opening PDF…</p>";
+  let lib = await import("/pdf.mjs");
+  lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
+  let loading = lib.getDocument({
+    url: "/file/" + f.id,
+    isEvalSupported: false,
+    enableXfa: false,
+    useSystemFonts: true,
+  });
+  let doc;
+  try {
+    doc = await loading.promise;
+  } catch {
+    el.textContent =
+      "Cannot load this PDF. Save a copy from Files to open it locally.";
+    return;
+  }
+  let l = current,
+    pos = (prog(l).pages ??= {}),
+    num = Math.max(1, Math.min(doc.numPages, +pos[f.id] || 1)),
+    zoom = 1;
+  el.innerHTML =
+    '<div class="pdf"><div class="row"><button aria-label="Previous page">‹</button><strong></strong><button aria-label="Next page">›</button><button>−</button><button>+</button></div><div class="paper"></div></div>';
+  let box = el.querySelector(".paper"),
+    sequence = 0;
+  async function show() {
+    let serial = ++sequence;
+    el.querySelector("strong").textContent = num + " / " + doc.numPages;
+    pos[f.id] = num;
+    save();
+    let page = await doc.getPage(num),
+      canvas = document.createElement("canvas"),
+      scale = Math.min(
+        3,
+        (2 * zoom * box.clientWidth) / page.getViewport({ scale: 1 }).width,
+      ),
+      viewport = page.getViewport({ scale });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    canvas.style.width = zoom * 100 + "%";
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport })
+      .promise;
+    if (serial === sequence) {
+      box.replaceChildren(canvas);
+      box.scrollTop = 0;
+    }
+  }
+  el.querySelectorAll("button").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        if (i < 2)
+          num = Math.max(1, Math.min(doc.numPages, num + (i ? 1 : -1)));
+        else zoom = Math.max(0.5, Math.min(3, zoom + (i === 2 ? -0.25 : 0.25)));
+        lastInput = Date.now();
+        show();
+      }),
+  );
+  box.onwheel = () => (lastInput = Date.now());
+  await show();
 }
-async function reading(l){
-let el=$('#content'),f=l.file,url='/file/'+f.id
-if(l.kind==='PDF')return pdf(f,el)
-if(l.kind==='Image'){el.innerHTML=`<div class="picture"><img src="${url}" alt="Diagram"></div>`;return}
-if(/^(zip|rar|gz|7z|docx?|pptx?|xlsx?)$/.test(f.ext)){el.innerHTML=`<a href="${url}" download>Save ${esc(f.name)} to open locally</a>`;return}
-let html
-if(l.kind==='Reading'){let r=await api('file/'+f.id);html=r.html}
-else{let s=await (await fetch(url)).text()
-if(f.ext==='quiz')return quiz(l,s,el)
-html=f.ext==='md'?marked.parse(s):'<pre><code>'+esc(s)+'</code></pre>'}
-if(current!==l)return
-let frame=document.createElement('iframe');frame.title='Reading';frame.sandbox='allow-same-origin'
-let clean=DOMPurify.sanitize(html,{USE_PROFILES:{html:true},SANITIZE_NAMED_PROPS:true,ADD_ATTR:['hasmath'],FORBID_TAGS:['style','form','input','button','video','audio','link','meta'],FORBID_ATTR:['srcset','background']})
-frame.onload=()=>{
-let d=frame.contentDocument,w=frame.contentWindow
-if(!d)return
-d.querySelectorAll('[hasmath=true]').forEach(n=>katex.render(n.textContent,n,{throwOnError:false,trust:false}))
-d.querySelectorAll('pre code').forEach(n=>hljs.highlightElement(n))
-d.querySelectorAll('img').forEach(n=>n.onclick=()=>n.classList.toggle('zoom'))
-w.scrollTo(0,prog(l).scroll||0)
-w.addEventListener('scroll',()=>{if(current===l){prog(l).scroll=w.scrollY;save(450)}})
-for(let ev of ['wheel','pointerdown','keydown'])d.addEventListener(ev,()=>lastInput=Date.now())
+async function reading(l) {
+  let el = $("#content"),
+    f = l.file,
+    url = "/file/" + f.id;
+  if (l.kind === "PDF") return pdf(f, el);
+  if (l.kind === "Image") {
+    el.innerHTML = `<div class="picture"><img src="${url}" alt="Diagram"></div>`;
+    return;
+  }
+  if (/^(zip|rar|gz|7z|docx?|pptx?|xlsx?)$/.test(f.ext)) {
+    el.innerHTML = `<a href="${url}" download>Save ${esc(f.name)} to open locally</a>`;
+    return;
+  }
+  let html;
+  if (l.kind === "Reading") {
+    let r = await api("file/" + f.id);
+    html = r.html;
+  } else {
+    let s = await (await fetch(url)).text();
+    if (f.ext === "quiz") return quiz(l, s, el);
+    html =
+      f.ext === "md"
+        ? marked.parse(s)
+        : "<pre><code>" + esc(s) + "</code></pre>";
+  }
+  if (current !== l) return;
+  let frame = document.createElement("iframe");
+  frame.title = "Reading";
+  frame.sandbox = "allow-same-origin";
+  let clean = DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    SANITIZE_NAMED_PROPS: true,
+    ADD_ATTR: ["hasmath"],
+    FORBID_TAGS: [
+      "style",
+      "form",
+      "input",
+      "button",
+      "video",
+      "audio",
+      "link",
+      "meta",
+    ],
+    FORBID_ATTR: ["srcset", "background"],
+  });
+  const fragment = document.createElement("template");
+  fragment.innerHTML = clean;
+  for (let node of fragment.content.querySelectorAll("[href],[src]")) {
+    for (let attr of ["href", "src"]) {
+      let link = node.getAttribute(attr);
+      if (!link) continue;
+      if (
+        /^\/file\/[a-f0-9]{24}$/.test(link) ||
+        (attr === "href" && link.startsWith("#")) ||
+        (attr === "src" &&
+          /^data:image\/(png|jpeg|gif|webp);base64,/i.test(link))
+      )
+        continue;
+      node.removeAttribute(attr);
+    }
+  }
+  clean = fragment.innerHTML;
+  frame.onload = () => {
+    let d = frame.contentDocument,
+      w = frame.contentWindow;
+    if (!d) return;
+    d.querySelectorAll("[hasmath=true]").forEach((n) =>
+      katex.render(n.textContent, n, { throwOnError: false, trust: false }),
+    );
+    d.querySelectorAll("pre code").forEach((n) => hljs.highlightElement(n));
+    d.querySelectorAll('a[href^="/file/"]').forEach(
+      (a) =>
+        (a.onclick = (e) => {
+          e.preventDefault();
+          let key = a.getAttribute("href").slice(6);
+          let target = course.lessons.find((v) => v.file.id === key);
+          if (target) return openLesson(target);
+          let file = course.lessons
+            .flatMap((v) => v.extras)
+            .find((v) => v.id === key);
+          if (file?.ext === "pdf") {
+            modal(file.name, '<div id="pdfViewer"></div>');
+            return pdf(file, $("#pdfViewer"));
+          }
+          if (file) {
+            let dl = document.createElement("a");
+            dl.href = "/file/" + key + "?download=1";
+            dl.download = file.name;
+            dl.click();
+          } else toast("This local resource is unavailable");
+        }),
+    );
+    d.querySelectorAll("img").forEach(
+      (n) => (n.onclick = () => n.classList.toggle("zoom")),
+    );
+    w.scrollTo(0, prog(l).scroll || 0);
+    w.addEventListener("scroll", () => {
+      if (current === l) {
+        prog(l).scroll = w.scrollY;
+        save(450);
+      }
+    });
+    for (let ev of ["wheel", "pointerdown", "keydown"])
+      d.addEventListener(ev, () => (lastInput = Date.now()));
+  };
+  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; form-action 'none'"><link rel="stylesheet" href="/math.css"><link rel="stylesheet" href="/code.css"><style>body{font:${+p.font || 18}px/1.72 Georgia;color:${p.theme === "Dark" ? "#e4ece6" : "#203831"};max-width:${p.wide ? "100%" : "68ch"};margin:1em auto;padding:0 22px 60px}img{max-width:100%;height:auto;cursor:zoom-in}img.zoom{max-width:none;width:160%;cursor:zoom-out}table{border-collapse:collapse}td,th{border:1px solid #82958e;padding:8px}pre{overflow:auto}a{color:#329979}h1,h2,h3{font-family:Segoe UI;line-height:1.3}</style>${clean}`;
+  el.replaceChildren(frame);
 }
-frame.srcdoc=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; form-action 'none'"><link rel="stylesheet" href="/math.css"><link rel="stylesheet" href="/code.css"><style>body{font:${+p.font||18}px/1.72 Georgia;color:${p.theme==='Dark'?'#e4ece6':'#203831'};max-width:${p.wide?'100%':'68ch'};margin:1em auto;padding:0 22px 60px}img{max-width:100%;height:auto;cursor:zoom-in}img.zoom{max-width:none;width:160%;cursor:zoom-out}table{border-collapse:collapse}td,th{border:1px solid #82958e;padding:8px}pre{overflow:auto}a{color:#329979}h1,h2,h3{font-family:Segoe UI;line-height:1.3}</style>${clean}`
-el.replaceChildren(frame)
+function panel() {
+  if (!current) return;
+  let l = current;
+  $$(".tabs button").forEach((b) =>
+    b.classList.toggle("selected", b.textContent === tab),
+  );
+  $("#panel").innerHTML =
+    tab === "Notes"
+      ? btn("newnote", "Lesson note", "plus") +
+        btn("coursenote", "Course note", "plus") +
+        noteList(
+          state.notes.filter(
+            (n) => n.lesson === l.id || (!n.lesson && n.course === course.id),
+          ),
+        )
+      : tab === "Files"
+        ? [l.file, ...l.extras, ...l.subs]
+            .map(
+              (f) =>
+                `<p>${f.ext === "pdf" ? btn("pdf:" + f.id, "Read PDF", "file-text") : ""}<a href="/file/${f.id}?download=1" download="${esc(f.name)}">${esc(f.name)}</a></p>`,
+            )
+            .join("")
+        : mode === "PotPlayer" && l.kind === "Video"
+          ? "Your transcript is beside these tools. Add a note or bookmark at the live position."
+          : transcript();
+  $("#companion").innerHTML =
+    mode === "PotPlayer" && l.kind === "Video" ? transcript() : "";
+  icons();
+  highlightNotes();
+  highlight(position(), true);
 }
-function panel(){
-if(!current)return
-let l=current
-$$('.tabs button').forEach(b=>b.classList.toggle('selected',b.textContent===tab))
-$('#panel').innerHTML=tab==='Notes'?btn('newnote','Lesson note','plus')+btn('coursenote','Course note','plus')+noteList(state.notes.filter(n=>n.lesson===l.id||(!n.lesson&&n.course===course.id))):tab==='Files'?[l.file,...l.extras,...l.subs].map(f=>`<p>${f.ext==='pdf'?btn('pdf:'+f.id,'Read PDF','file-text'):''}<a href="/file/${f.id}?download=1" download="${esc(f.name)}">${esc(f.name)}</a></p>`).join(''):mode==='PotPlayer'&&l.kind==='Video'?'Your transcript is beside these tools. Add a note or bookmark at the live position.':transcript()
-$('#companion').innerHTML=mode==='PotPlayer'&&l.kind==='Video'?transcript():''
-icons();highlight(position(),true)}
-function transcript(){return tracks.length?`<div class="row"><input id="cueFind" placeholder="Find in transcript">${btn('follow','',follow?'locate-fixed':'locate','','Follow speech')}${btn('selection','','text-select','','Note selected text')}</div>${current.subs.length>1?`<select id="second">${opts(['Second language',...current.subs.map(s=>s.lang)],p.second)}</select>`:''}<div class="cues">${tracks.map((r,i)=>`<div data-index="${i}">${btn('seek:'+r.a,clock(r.a))}<span>${esc(r.v)}<br>${esc(second.find(x=>x.a<=r.a&&x.b>r.a)?.v)}</span></div>`).join('')}</div>`:'<p>No timed text available for this lesson.</p>'}
-function highlight(t,force=false){let i=tracks.findIndex(r=>r.a<=t&&r.b>t)
-if(i===activeCue&&!force)return
-$('.cues .active')?.classList.remove('active');activeCue=i;let el=$('[data-index="'+i+'"]');if(el){el.classList.add('active');if(follow&&!$('#cueFind')?.value)el.parentElement.scrollTop=el.offsetTop-el.parentElement.clientHeight/3}}
-function position(){return media?.currentTime??(native.id===current?.id?native.time:prog(current).time||0)}
-async function launch(time){await api('play',{id:current.id,time,scope:$('#scope')?.value.toLowerCase(),lang:chosen?.lang});toast('Sent to PotPlayer')}
-function seek(t){if(media)media.currentTime=Math.max(0,t);else if(current.kind==='Video')launch(Math.max(0,t))}
-function neighbor(n){return course.lessons[course.lessons.indexOf(current)+n]}
-function completion(){let b=$('[data-do="complete"]');if(b)b.textContent=done(current)?'Completed':'Mark complete'}
+function transcript() {
+  return tracks.length
+    ? `<div class="row"><input id="cueFind" placeholder="Find in transcript">${btn("follow", "", follow ? "locate-fixed" : "locate", "", "Follow speech")}${btn("selection", "", "text-select", "", "Note selected text")}</div>${current.subs.length > 1 ? `<select id="second">${opts(["Second language", ...current.subs.map((s) => s.lang)], p.second)}</select>` : ""}<div class="cues">${tracks.map((r, i) => `<div data-index="${i}">${btn("seek:" + r.a, clock(r.a))}<span>${esc(r.v)}<br>${esc(second.find((x) => x.a <= r.a && x.b > r.a)?.v)}</span></div>`).join("")}</div>`
+    : "<p>No timed text available for this lesson.</p>";
+}
+function highlight(t, force = false) {
+  let i = tracks.findIndex((r) => r.a <= t && r.b > t);
+  if (i === activeCue && !force) return;
+  $(".cues .active")?.classList.remove("active");
+  activeCue = i;
+  let el = $('[data-index="' + i + '"]');
+  if (el) {
+    el.classList.add("active");
+    if (follow && !$("#cueFind")?.value)
+      el.parentElement.scrollTop =
+        el.offsetTop - el.parentElement.clientHeight / 3;
+  }
+}
+function position() {
+  return (
+    media?.currentTime ??
+    (native.id === current?.id ? native.time : prog(current).time || 0)
+  );
+}
+async function launch(time) {
+  if (dirty) await flush();
+  await api("play", {
+    id: current.id,
+    time,
+    scope: $("#scope")?.value.toLowerCase(),
+    lang: chosen?.lang,
+  });
+  toast("Sent to PotPlayer");
+}
+function seek(t) {
+  if (media) media.currentTime = Math.max(0, t);
+  else if (current.kind === "Video") launch(Math.max(0, t));
+}
+function neighbor(n) {
+  return course.lessons[course.lessons.indexOf(current) + n];
+}
+function completion() {
+  let b = $('[data-do="complete"]');
+  if (b) b.textContent = done(current) ? "Completed" : "Mark complete";
+}
 
-function markdown(s){return DOMPurify.sanitize(marked.parse(s),{ALLOWED_TAGS:'p br strong em ul ol li pre code blockquote h1 h2 h3 hr table tr td th tbody thead del'.split(' '),ALLOWED_ATTR:[]})}
-function noteList(list){return list.map(n=>`<div class="note"><small>${esc(get(n.lesson)?.name||parent(n.course)?.name||'Unavailable')} ${n.time!=null?clock(n.time):''}</small><div>${markdown(n.text)}</div><span>${esc(n.tags)}</span><div>${btn('jump:'+n.id,'Go','arrow-up-right')+btn('edit:'+n.id,'Edit','pen')+btn('deleteNote:'+n.id,'','trash-2','','Delete')}</div></div>`).join('')||'<p>No saved items here yet.</p>'}
-function editNote(n){modal(n.book?'Bookmark':'Markdown note',`<textarea id="text" placeholder="Write a note…">${esc(n.text)}</textarea><input id="tags" placeholder="Tags" value="${esc(n.tags)}"><div id="preview"></div>${btn('close','Done','check','primary')}`)
-function update(){n.text=$('#text').value;n.tags=$('#tags').value;$('#preview').innerHTML=markdown(n.text);$$('#preview pre code').forEach(x=>hljs.highlightElement(x));save()}
-$('#text').oninput=$('#tags').oninput=update;update();$('#text').focus()}
-function notes(book){return `<div class="row"><input id="noteFind" placeholder="Search text or tags">${btn('export','Export Markdown','download')}</div><div id="notes">${noteList(state.notes.filter(n=>!!n.book===book))}</div>`}
-function search(){return `<h2>Lessons</h2>${lessons.filter(l=>(l.name+' '+parent(l.course).name+' '+l.module).toLowerCase().includes(query.toLowerCase())).slice(0,80).map(l=>btn('open:'+l.id,l.name,'arrow-up-right')).join('')}<h2>Notes & bookmarks</h2>${noteList(state.notes.filter(n=>(n.text+n.tags).toLowerCase().includes(query.toLowerCase())))}<h2>Transcripts</h2><div id="hits">Searching…</div>`}
-async function searchHits(){let hits=await api('search?q='+encodeURIComponent(query));if($('#hits')){$('#hits').innerHTML=hits.map(h=>btn('hit:'+h.id+':'+h.a,get(h.id).name+' · '+clock(h.a)+' — '+h.v,'play')).join('')||'No matches. Enter at least two characters.';icons()}}
-function targets(item){return parent(item.course)?.lessons.filter(l=>(!item.module||l.module===item.module)&&(!item.lesson||l.id===item.lesson))||[]}
-function pathCard(r,compact=false){
-let required=r.items.filter(i=>!['Skipped','Optional'].includes(i.status)),complete=i=>i.status==='Completed'||pct(targets(i))===100,next=required.filter(i=>!complete(i)).flatMap(targets).find(l=>!done(l)),percent=Math.round(100*required.filter(complete).length/(required.length||1))
-return `<div class="panel"><div class="row"><h2>${esc(r.name)}</h2><strong>${percent}%</strong></div>${bar(percent)}<p>${esc(r.goal||'')} ${esc(r.due)}</p>${next?btn('open:'+next.id,'Next · '+next.name,'play','primary'):''}${compact?btn('page:Roadmaps','View roadmap','route'):btn('add:'+r.id,'Add content','plus')+btn('goal:'+r.id,'Goal','target')+btn('top:'+r.id,'Make current','pin')+btn('removePath:'+r.id,'','trash-2','','Delete roadmap')+r.items.map((i,j)=>`<div class="item" draggable="true" data-path="${r.id}" data-item="${j}">${icon('grip-vertical')}<div><small>${esc(i.phase)} / ${esc(i.section)} · ${esc(i.priority)}</small>${btn('open:'+((targets(i).find(l=>!done(l))||targets(i)[0])?.id),get(i.lesson)?.name||i.module||parent(i.course)?.name||'Unavailable')}</div><select data-status="${r.id}:${j}">${opts(['Required','Optional','Skipped','Completed'],i.status)}</select>${btn('removeItem:'+r.id+':'+j,'','x','','Remove')}</div>`).join('')} </div>`}
-function roadmaps(){return btn('path','New roadmap','plus','primary')+state.paths.map(r=>pathCard(r)).join('')+(state.paths.length?'':'<p>Build your own sequence of courses, modules and lessons.</p>')}
-function addItem(r){modal('Add to '+r.name,`<label>Phase<input id="phase" value="${esc(r.items.at(-1)?.phase||'')}"></label><label>Section<input id="section"></label><label>Priority<select id="priority">${opts(['Normal','High','Low'])}</select></label><label>Course<select id="pick">${courses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label><label>Scope<select id="part"></select></label>${btn('insert:'+r.id,'Add','plus','primary')}`)
-$('#pick').onchange=()=>{let c=parent($('#pick').value);$('#part').innerHTML='<option value="">Entire course</option>'+[...new Set(c.lessons.map(l=>l.module))].map(m=>`<option value="m${esc(m)}">Module · ${esc(m)}</option>`).join('')+c.lessons.map(l=>`<option value="l${l.id}">${esc(l.name)}</option>`).join('')};$('#pick').onchange()}
-function settings(){return `<div class="panel"><h2>Playback</h2><label>Preferred player<select data-pref="player">${opts(['PotPlayer','Browser'],p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected||'Browse to PotPlayerMini64.exe')}"></label><label>Skip seconds<select data-pref="skip">${opts(['5','10','15','30'],p.skip||'10')}</select></label><label>Caption size<select data-pref="caption">${opts(['16','20','24','32'],p.caption||'20')}</select></label><label>Caption color<select data-pref="ink">${opts(['White','Yellow'],p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay?'checked':''}> Autoplay consecutive browser videos</label><label><input type="checkbox" data-pref="captions" ${p.captions!==false?'checked':''}> Browser captions</label></div>
-<div class="panel"><h2>Local library</h2><p>${esc(root)} · ${courses.length} courses · ${lessons.length} lessons</p><p>${stats.documents} readings · ${stats.total} image references · ${stats.missing.length} unresolved</p>${[...stats.missing,...issues,...lessons.filter(l=>l.kind==='Video'&&!l.subs.length).map(l=>'No subtitles · '+l.name)].map(x=>`<p>${esc(x)}</p>`).join('')}${btn('refresh','Rescan','refresh-cw')}</div><div class="panel"><h2>Personal data</h2>${btn('backup','Save backup','download')}<label>Restore CourseShelf backup<input type="file" id="restore" accept=".json"></label></div>`}
-function download(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function quiz(l,s,el){try{let {questions:q}=JSON.parse(s),attempts=state.attempts[l.id]??=[]
-let graded=q.every(x=>Array.isArray(x.correct)&&x.correct.length&&x.correct.every(i=>Number.isInteger(i)&&i>=0&&i<x.options.length))
-el.innerHTML=q.map((x,i)=>`<h3>${esc(x.prompt)}</h3>${x.options.map((o,j)=>`<label><input type="${x.multiple?'checkbox':'radio'}" name="q${i}" value="${j}">${esc(o)}</label>`).join('')}`).join('')+'<button id="submit">Save attempt</button><div id="history"></div>'
-function review(){$('#history').innerHTML=attempts.map(a=>`<h3>${esc(a.date)} · ${a.score??'Ungraded'}</h3>${a.answers.map((row,i)=>`<p>${esc(row.map(j=>q[i].options[j]).join(', '))} · ${esc(q[i].explanation)}</p>`).join('')}`).join('')}
-$('#submit').onclick=()=>{let answers=q.map((x,i)=>$$('[name=q'+i+']:checked').map(n=>+n.value)),score=graded?answers.filter((v,i)=>v.length===q[i].correct.length&&v.every(j=>q[i].correct.includes(j))).length+'/'+q.length:null;attempts.unshift({answers,score,date:date()});save();review()};review()}catch{el.textContent='Unsupported quiz. Use manual completion.'}}
-let drag
-document.ondragstart=e=>{drag=e.target.closest('.item')?.dataset}
-document.ondragover=e=>{if(drag)e.preventDefault()}
-document.ondrop=e=>{e.preventDefault();let d=e.target.closest('.item')?.dataset;if(d&&d.path===drag?.path){let items=state.paths.find(r=>r.id===d.path).items;items.splice(+d.item,0,...items.splice(+drag.item,1));save();render()}drag=null}
-dialog.onclose=()=>{if(current)panel();else if(['Notes','Bookmarks'].includes(page))render()}
-document.onclick=async e=>{
-if(e.target.matches('.picture img'))e.target.classList.toggle('zoom')
-let b=e.target.closest('[data-do]');if(!b)return
-let [a,id,j]=b.dataset.do.split(':'),c=parent(id),r=state.paths.find(x=>x.id===id),n=state.notes.find(x=>x.id===id),f=c?(state.flags[id]??={}):null
-switch(a){
-case 'pdf':{let f=[current.file,...current.extras].find(f=>f.id===id);modal(f.name,'<div id="pdfViewer"></div>');return pdf(f,$('#pdfViewer'))}
-case 'close':return dialog.close()
-case 'page':page=id;query='';break
-case 'theme':p.theme=p.theme==='Dark'?'Light':'Dark';theme();save();return render()
-case 'refresh':await api('refresh',{});scanPending=true;return toast('Scanning local courses…')
-case 'quit':await flush();if(dirty||busy)return toast('Waiting for changes to save');await api('quit',{});app.textContent='CourseShelf closed. You can close this tab.';clearInterval(ticker);return
-case 'view':p.list=!p.list;break
-case 'course':return outline(c)
-case 'fav':f.fav=!f.fav;break
-case 'organize':return modal(c.name,btn('pin:'+id,f.pin?'Unpin':'Pin','pin')+btn('archive:'+id,f.archive?'Unarchive':'Archive','archive')+`<label>Collections, separated by commas<input id="collections" value="${esc(f.collections?.join(', '))}"></label>`+btn('collect:'+id,'Save','check','primary'))
-case 'archive':case 'pin':f[a]=!f[a];dialog.close();break
-case 'collect':f.collections=$('#collections').value.split(',').map(s=>s.trim()).filter(Boolean);dialog.close();break
-case 'open':return openLesson(get(id))
-case 'hit':return openLesson(get(id),+j)
-case 'jump':return n.lesson?openLesson(get(n.lesson),n.time):parent(n.course)&&outline(parent(n.course))
-case 'back':page='Library';query='';break
-case 'collapse':case 'focus':p[a]=!p[a];$('.study').classList.toggle(a==='collapse'?'collapsed':'focus');save();return
-case 'next':case 'prev':{let l=neighbor(a==='next'?1:-1);return l?openLesson(l):toast('End of curriculum')}
-case 'complete':prog(current).done=!done(current);completion();save();$('.outline').innerHTML='<h3>Curriculum</h3>'+bar(pct(course.lessons))+curriculum(course);icons();return
-case 'player':mode=mode==='Browser'?'PotPlayer':'Browser';if(media)prog(current).time=media.currentTime;save();return study()
-case 'play':return launch(done(current)?0:prog(current).time||0)
-case 'seek':return seek(+id)
-case 'rewind':case 'forward':return seek(position()+(a==='rewind'?-1:1)*(p.skip||10))
-case 'follow':follow=!follow;return panel()
-case 'tab':tab=id;return panel()
-case 'smaller':case 'larger':p.font=Math.min(34,Math.max(13,(p.font||18)+(a==='larger'?1:-1)));save();return reading(current)
-case 'width':p.wide=!p.wide;save();return reading(current)
-case 'selection':case 'bookmark':case 'newnote':case 'coursenote':{
-let text=a==='selection'?window.getSelection().toString():a==='bookmark'?current.name:''
-let item={id:uid,lesson:a==='coursenote'?null:current.id,course:course.id,text,tags:'',book:a==='bookmark',time:a!=='coursenote'&&current.kind==='Video'?position():null}
-state.notes.unshift(item);return editNote(item)}
-case 'edit':return editNote(n)
-case 'deleteNote':if(confirm('Delete this saved entry?'))state.notes.splice(state.notes.indexOf(n),1);save();return current?panel():render()
-case 'path':{let name=prompt('Roadmap name');if(name?.trim())state.paths.unshift({id:uid(),name,items:[]});break}
-case 'add':return addItem(r)
-case 'insert':{let v=$('#part').value;r.items.push({course:$('#pick').value,module:v.startsWith('m')?v.slice(1):'',lesson:v.startsWith('l')?v.slice(1):'',phase:$('#phase').value,section:$('#section').value,priority:$('#priority').value,status:'Required'});dialog.close();break}
-case 'goal':r.goal=prompt('Study goal',r.goal||'')??r.goal;r.due=prompt('Target date',r.due||'')??r.due;break
-case 'top':state.paths.splice(state.paths.indexOf(r),1);state.paths.unshift(r);break
-case 'removeItem':r.items.splice(+j,1);break
-case 'removePath':if(confirm('Remove this roadmap?'))state.paths.splice(state.paths.indexOf(r),1);break
-case 'backup':return download('CourseShelf-'+date()+'.json',JSON.stringify(state,null,2))
-case 'export':return download('CourseShelf.md',state.notes.map(n=>'## '+(parent(n.course)?.name||'')+' / '+(get(n.lesson)?.name||'')+' '+(n.time!=null?clock(n.time):'')+'\n\n'+n.text+'\n\n'+n.tags).join('\n\n'))
-default:return}
-save();render()}
-document.oninput=({target:t})=>{
-if(t.id==='find'){query=t.value;cards()}
-if(t.id==='cueFind')for(let el of $$('.cues>div'))el.hidden=!el.textContent.toLowerCase().includes(t.value.toLowerCase())
-if(t.id==='noteFind'){$('#notes').innerHTML=noteList(state.notes.filter(n=>!!n.book===(page==='Bookmarks')&&(n.text+n.tags).toLowerCase().includes(t.value.toLowerCase())));icons()}}
-document.onchange=async({target:t})=>{
-if(t.dataset.pref){p[t.dataset.pref]=t.type==='checkbox'?t.checked:t.value;save()}
-if(t.dataset.status){let [id,j]=t.dataset.status.split(':');state.paths.find(x=>x.id===id).items[j].status=t.value;save();render()}
-switch(t.id){case 'filter':filter=t.value;return cards()
-case 'sort':sort=t.value;return cards()
-case 'speed':media.playbackRate=p.speed=parseFloat(t.value);save();return
-case 'language':p.lang=t.value;chosen=current.subs.find(s=>s.lang===t.value);save();return study()
-case 'second':second=t.selectedIndex?await api('file/'+current.subs[t.selectedIndex-1].id):[];p.second=t.value;return panel()
-case 'restore':try{let v=JSON.parse(await t.files[0].text());if(v.version!==1||!Array.isArray(v.paths)||v.paths.some(r=>!/^[\da-f-]+$/.test(r.id))||v.notes.some(n=>!/^[\da-f-]+$/.test(n.id)))throw Error()
-if(confirm('Replace your learning data with this backup?')){await flush();if(busy||dirty)throw Error();await api('save',{state:v,revision});location.reload()}}catch{toast('Restore failed. Check your backup.')}break}}
-document.onkeydown=e=>{
-if(dialog.open)return
-if(e.target.id==='global'&&e.key==='Enter'){query=e.target.value.trim();if(query){page='Search';render()}return}
-if(e.target.matches('input,textarea,select,button')||e.ctrlKey||e.metaKey)return
-if(e.key==='/'&&$('#global')){e.preventDefault();$('#global').focus()}
-if(!current)return
-if(e.altKey&&e.key.startsWith('Arrow')){e.preventDefault();$('[data-do="'+(e.key==='ArrowRight'?'next':'prev')+'"]').click()}
-else if(e.key==='f')$('[data-do="focus"]').click()
-else if(e.key==='n')$('[data-do="newnote"]').click()
-else if(media&&e.key===' '){e.preventDefault();media.paused?media.play():media.pause()}
-else if(media&&['ArrowLeft','ArrowRight'].includes(e.key))seek(position()+(e.key==='ArrowLeft'?-1:1)*(p.skip||10))}
-function tick(){
-let now=Date.now(),dt=(now-lastTick)/1000;lastTick=now
-if(!current)return
-let video=current.kind==='Video',matched=native.id===current.id,playing=media?!media.paused&&!media.seeking:matched&&native.state==='2'
-let t=video?position():0,delta=t-lastTime;lastTime=t
-let active=video?playing&&delta>0&&delta<=dt*3.5+.4:now-lastInput<35000&&document.hasFocus()
-if(!media&&video){$('#signal').textContent=matched?({'1':'Paused','2':'Playing','0':'Stopped'}[native.state]||'Connected')+' · '+clock(native.duration):'No matching PotPlayer signal · manual completion available'
-$('#position').textContent=clock(t);$('.native .bar div').style.width=(matched&&native.duration?t/native.duration*100:0)+'%';highlight(t)}
-let pr=prog(current)
-if(video&&(media||matched)&&t>0&&pr.time!==t){pr.time=t;save(100)}
-if(!document.hidden&&active&&dt<2.5&&!dialog.open){let day=date();state.activity[day]=(state.activity[day]||0)+dt;pr.at=now
-if(video&&!media&&native.duration>0&&t>native.duration-1.5&&!pr.done){pr.done=true;completion()}
-save(100)}}
-let polling=false,first=true,lastNative
-async function poll(){
-if(polling)return
-polling=true
-try{let status=await api('status');native=status.native
-if(status.error)throw Error(status.error)
-if(!status.scanning&&(first||scanPending)){
-let lib=await api('library');({courses,stats,issues,root,detected}=lib)
-if(first){({state,revision}=lib);p=state.prefs}
-lessons=courses.flatMap(c=>c.lessons);if(current){current=get(current.id);if(!current)page='Library';else course=parent(current.course)}
-render();if(!first)toast('Library updated');first=scanPending=false}
-if(current&&mode==='PotPlayer'&&current.kind==='Video'&&native.id&&native.id!==lastNative&&native.id!==current.id&&Date.now()-openedAt>1500&&native.state==='2')openLesson(get(native.id))
-lastNative=native.id;tick()
-}catch(e){toast(e.message);if(first)app.textContent='Cannot load CourseShelf. '+e.message}
-finally{polling=false}}
-window.onunhandledrejection=e=>toast(e.reason.message)
-let ticker=setInterval(poll,850);poll()
-
-
+function markdown(s) {
+  return DOMPurify.sanitize(marked.parse(s), {
+    ALLOWED_TAGS:
+      "p br strong em ul ol li pre code blockquote h1 h2 h3 hr table tr td th tbody thead del".split(
+        " ",
+      ),
+    ALLOWED_ATTR: [],
+  });
+}
+function noteList(list) {
+  return (
+    list
+      .map(
+        (n) =>
+          `<div class="note"><small>${esc(get(n.lesson)?.name || parent(n.course)?.name || "Unavailable")} ${n.time != null ? clock(n.time) : ""}</small><div>${markdown(n.text)}</div><span>${esc(n.tags)}</span><div>${btn("jump:" + n.id, "Go", "arrow-up-right") + btn("edit:" + n.id, "Edit", "pen") + btn("deleteNote:" + n.id, "", "trash-2", "", "Delete")}</div></div>`,
+      )
+      .join("") || "<p>No saved items here yet.</p>"
+  );
+}
+function editNote(n) {
+  modal(
+    n.book ? "Bookmark" : "Markdown note",
+    `<textarea id="text" placeholder="Write a note…">${esc(n.text)}</textarea><input id="tags" placeholder="Tags" value="${esc(n.tags)}"><div id="preview"></div>${btn("close", "Done", "check", "primary")}`,
+  );
+  function update() {
+    n.text = $("#text").value;
+    n.tags = $("#tags").value;
+    $("#preview").innerHTML = markdown(n.text);
+    $$("#preview pre code").forEach((x) => hljs.highlightElement(x));
+    save();
+  }
+  $("#text").oninput = $("#tags").oninput = update;
+  update();
+  $("#text").focus();
+}
+function notes(book) {
+  return `<div class="row"><input id="noteFind" placeholder="Search text or tags">${btn("export", "Export Markdown", "download")}</div><div id="notes">${noteList(state.notes.filter((n) => !!n.book === book))}</div>`;
+}
+function search() {
+  return `<h2>Lessons</h2>${lessons
+    .filter((l) =>
+      (l.name + " " + parent(l.course).name + " " + l.module)
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+    )
+    .slice(0, 80)
+    .map((l) => btn("open:" + l.id, l.name, "arrow-up-right"))
+    .join(
+      "",
+    )}<h2>Notes & bookmarks</h2>${noteList(state.notes.filter((n) => (n.text + n.tags).toLowerCase().includes(query.toLowerCase())))}<h2>Transcripts</h2><div id="hits">Searching…</div>`;
+}
+async function searchHits() {
+  let hits = await api("search?q=" + encodeURIComponent(query));
+  if ($("#hits")) {
+    $("#hits").innerHTML =
+      hits
+        .map((h) =>
+          btn(
+            "hit:" + h.id + ":" + h.a,
+            get(h.id).name + " · " + clock(h.a) + " — " + h.v,
+            "play",
+          ),
+        )
+        .join("") || "No matches. Enter at least two characters.";
+    icons();
+  }
+}
+function targets(item) {
+  return (
+    parent(item.course)?.lessons.filter(
+      (l) =>
+        (!item.module || l.module === item.module) &&
+        (!item.lesson || l.id === item.lesson),
+    ) || []
+  );
+}
+function pathCard(r, compact = false) {
+  let required = r.items.filter(
+      (i) => !["Skipped", "Optional"].includes(i.status),
+    ),
+    complete = (i) => i.status === "Completed" || pct(targets(i)) === 100,
+    next = required
+      .filter((i) => !complete(i))
+      .flatMap(targets)
+      .find((l) => !done(l)),
+    percent = Math.round(
+      (100 * required.filter(complete).length) / (required.length || 1),
+    );
+  return `<div class="panel"><div class="row"><h2>${esc(r.name)}</h2><strong>${percent}%</strong></div>${bar(percent)}<p>${esc(r.goal || "")} ${esc(r.due)}</p>${next ? btn("open:" + next.id, "Next · " + next.name, "play", "primary") : ""}${compact ? btn("page:Roadmaps", "View roadmap", "route") : btn("add:" + r.id, "Add content", "plus") + btn("goal:" + r.id, "Goal", "target") + btn("top:" + r.id, "Make current", "pin") + btn("removePath:" + r.id, "", "trash-2", "", "Delete roadmap") + r.items.map((i, j) => `<div class="item" draggable="true" data-path="${r.id}" data-item="${j}">${icon("grip-vertical")}<div><small>${esc(i.phase)} / ${esc(i.section)} · ${esc(i.priority)}</small>${btn("open:" + (targets(i).find((l) => !done(l)) || targets(i)[0])?.id, get(i.lesson)?.name || i.module || parent(i.course)?.name || "Unavailable")}</div><select data-status="${r.id}:${j}">${opts(["Required", "Optional", "Skipped", "Completed"], i.status)}</select>${btn("removeItem:" + r.id + ":" + j, "", "x", "", "Remove")}</div>`).join("")} </div>`;
+}
+function roadmaps() {
+  return (
+    btn("path", "New roadmap", "plus", "primary") +
+    state.paths.map((r) => pathCard(r)).join("") +
+    (state.paths.length
+      ? ""
+      : "<p>Build your own sequence of courses, modules and lessons.</p>")
+  );
+}
+function addItem(r) {
+  modal(
+    "Add to " + r.name,
+    `<label>Phase<input id="phase" value="${esc(r.items.at(-1)?.phase || "")}"></label><label>Section<input id="section"></label><label>Priority<select id="priority">${opts(["Normal", "High", "Low"])}</select></label><label>Course<select id="pick">${courses.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label><label>Scope<select id="part"></select></label>${btn("insert:" + r.id, "Add", "plus", "primary")}`,
+  );
+  $("#pick").onchange = () => {
+    let c = parent($("#pick").value);
+    $("#part").innerHTML =
+      '<option value="">Entire course</option>' +
+      [...new Set(c.lessons.map((l) => l.module))]
+        .map((m) => `<option value="m${esc(m)}">Module · ${esc(m)}</option>`)
+        .join("") +
+      c.lessons
+        .map((l) => `<option value="l${l.id}">${esc(l.name)}</option>`)
+        .join("");
+  };
+  $("#pick").onchange();
+}
+function settings() {
+  return `<div class="panel"><h2>Playback</h2><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Autoplay consecutive browser videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> Browser captions</label></div>
+<div class="panel"><h2>Local library</h2><p>${esc(root)} · ${courses.length} courses · ${lessons.length} lessons</p><p>${stats.documents} readings · ${stats.total} image references · ${stats.missing.length} unresolved</p>${[...stats.missing, ...issues, ...lessons.filter((l) => l.kind === "Video" && !l.subs.length).map((l) => "No subtitles · " + l.name)].map((x) => `<p>${esc(x)}</p>`).join("")}${btn("refresh", "Rescan", "refresh-cw")}</div><div class="panel"><h2>Personal data</h2>${btn("backup", "Save backup", "download")}<label>Restore CourseShelf backup<input type="file" id="restore" accept=".json"></label></div>`;
+}
+function download(name, text) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function quiz(l, s, el) {
+  try {
+    let { questions: q } = JSON.parse(s),
+      attempts = (state.attempts[l.id] ??= []);
+    let graded = q.every(
+      (x) =>
+        Array.isArray(x.correct) &&
+        x.correct.length &&
+        x.correct.every(
+          (i) => Number.isInteger(i) && i >= 0 && i < x.options.length,
+        ),
+    );
+    el.innerHTML =
+      q
+        .map(
+          (x, i) =>
+            `<h3>${esc(x.prompt)}</h3>${x.options.map((o, j) => `<label><input type="${x.multiple ? "checkbox" : "radio"}" name="q${i}" value="${j}">${esc(o)}</label>`).join("")}`,
+        )
+        .join("") +
+      '<button id="submit">Save attempt</button><div id="history"></div>';
+    function review() {
+      $("#history").innerHTML = attempts
+        .map(
+          (a) =>
+            `<h3>${esc(a.date)} · ${a.score ?? "Ungraded"}</h3>${a.answers.map((row, i) => `<p>${esc(row.map((j) => q[i].options[j]).join(", "))} · ${esc(q[i].explanation)}</p>`).join("")}`,
+        )
+        .join("");
+    }
+    $("#submit").onclick = () => {
+      let answers = q.map((x, i) =>
+          $$("[name=q" + i + "]:checked").map((n) => +n.value),
+        ),
+        score = graded
+          ? answers.filter(
+              (v, i) =>
+                v.length === q[i].correct.length &&
+                v.every((j) => q[i].correct.includes(j)),
+            ).length +
+            "/" +
+            q.length
+          : null;
+      attempts.unshift({ answers, score, date: date() });
+      save();
+      review();
+    };
+    review();
+  } catch {
+    el.textContent = "Unsupported quiz. Use manual completion.";
+  }
+}
+let drag;
+document.ondragstart = (e) => {
+  drag = e.target.closest(".item")?.dataset;
+};
+document.ondragover = (e) => {
+  if (drag) e.preventDefault();
+};
+document.ondrop = (e) => {
+  e.preventDefault();
+  let d = e.target.closest(".item")?.dataset;
+  if (d && d.path === drag?.path) {
+    let items = state.paths.find((r) => r.id === d.path).items;
+    items.splice(+d.item, 0, ...items.splice(+drag.item, 1));
+    save();
+    render();
+  }
+  drag = null;
+};
+dialog.onclose = () => {
+  if (current) panel();
+  else if (["Notes", "Bookmarks"].includes(page)) render();
+};
+document.onclick = async (e) => {
+  if (e.target.matches(".picture img")) e.target.classList.toggle("zoom");
+  let b = e.target.closest("[data-do]");
+  if (!b) return;
+  let [a, id, j] = b.dataset.do.split(":"),
+    c = parent(id),
+    r = state.paths.find((x) => x.id === id),
+    n = state.notes.find((x) => x.id === id),
+    f = c ? (state.flags[id] ??= {}) : null;
+  switch (a) {
+    case "pdf": {
+      let f = [current.file, ...current.extras].find((f) => f.id === id);
+      modal(f.name, '<div id="pdfViewer"></div>');
+      return pdf(f, $("#pdfViewer"));
+    }
+    case "close":
+      return dialog.close();
+    case "page":
+      page = id;
+      query = "";
+      break;
+    case "theme":
+      p.theme = p.theme === "Dark" ? "Light" : "Dark";
+      theme();
+      save();
+      return render();
+    case "refresh":
+      await api("refresh", {});
+      scanPending = true;
+      return toast("Scanning local courses…");
+    case "quit":
+      await flush();
+      if (dirty || busy) return toast("Waiting for changes to save");
+      await api("quit", {});
+      app.textContent = "CourseShelf closed. You can close this tab.";
+      clearInterval(ticker);
+      return;
+    case "view":
+      p.list = !p.list;
+      break;
+    case "course":
+      return outline(c);
+    case "fav":
+      f.fav = !f.fav;
+      break;
+    case "organize":
+      return modal(
+        c.name,
+        btn("pin:" + id, f.pin ? "Unpin" : "Pin", "pin") +
+          btn("archive:" + id, f.archive ? "Unarchive" : "Archive", "archive") +
+          `<label>Collections, separated by commas<input id="collections" value="${esc(f.collections?.join(", "))}"></label>` +
+          btn("collect:" + id, "Save", "check", "primary"),
+      );
+    case "archive":
+    case "pin":
+      f[a] = !f[a];
+      dialog.close();
+      break;
+    case "collect":
+      f.collections = $("#collections")
+        .value.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      dialog.close();
+      break;
+    case "open":
+      return openLesson(get(id));
+    case "hit":
+      return openLesson(get(id), +j);
+    case "jump":
+      return n.lesson
+        ? openLesson(get(n.lesson), n.time)
+        : parent(n.course) && outline(parent(n.course));
+    case "back":
+      page = "Library";
+      query = "";
+      break;
+    case "collapse":
+    case "focus":
+      p[a] = !p[a];
+      $(".study").classList.toggle(a === "collapse" ? "collapsed" : "focus");
+      save();
+      return;
+    case "next":
+    case "prev": {
+      let l = neighbor(a === "next" ? 1 : -1);
+      return l ? openLesson(l) : toast("End of curriculum");
+    }
+    case "complete":
+      prog(current).done = !done(current);
+      completion();
+      save();
+      $(".outline").innerHTML =
+        "<h3>Curriculum</h3>" + bar(pct(course.lessons)) + curriculum(course);
+      icons();
+      return;
+    case "player":
+      mode = mode === "Browser" ? "PotPlayer" : "Browser";
+      if (media) prog(current).time = media.currentTime;
+      save();
+      return study();
+    case "play":
+      return launch(done(current) ? 0 : prog(current).time || 0);
+    case "seek":
+      return seek(+id);
+    case "rewind":
+    case "forward":
+      return seek(position() + (a === "rewind" ? -1 : 1) * (p.skip || 10));
+    case "follow":
+      follow = !follow;
+      return panel();
+    case "tab":
+      tab = id;
+      return panel();
+    case "smaller":
+    case "larger":
+      p.font = Math.min(
+        34,
+        Math.max(13, (p.font || 18) + (a === "larger" ? 1 : -1)),
+      );
+      save();
+      return reading(current);
+    case "width":
+      p.wide = !p.wide;
+      save();
+      return reading(current);
+    case "selection":
+    case "bookmark":
+    case "newnote":
+    case "coursenote": {
+      let text =
+        a === "selection"
+          ? window.getSelection().toString()
+          : a === "bookmark"
+            ? current.name
+            : "";
+      let item = {
+        id: uid(),
+        lesson: a === "coursenote" ? null : current.id,
+        course: course.id,
+        text,
+        tags: "",
+        book: a === "bookmark",
+        time:
+          a !== "coursenote" && current.kind === "Video" ? position() : null,
+      };
+      state.notes.unshift(item);
+      return editNote(item);
+    }
+    case "edit":
+      return editNote(n);
+    case "deleteNote":
+      if (confirm("Delete this saved entry?"))
+        state.notes.splice(state.notes.indexOf(n), 1);
+      save();
+      return current ? panel() : render();
+    case "path": {
+      let name = prompt("Roadmap name");
+      if (name?.trim()) state.paths.unshift({ id: uid(), name, items: [] });
+      break;
+    }
+    case "add":
+      return addItem(r);
+    case "insert": {
+      let v = $("#part").value;
+      r.items.push({
+        course: $("#pick").value,
+        module: v.startsWith("m") ? v.slice(1) : "",
+        lesson: v.startsWith("l") ? v.slice(1) : "",
+        phase: $("#phase").value,
+        section: $("#section").value,
+        priority: $("#priority").value,
+        status: "Required",
+      });
+      dialog.close();
+      break;
+    }
+    case "goal":
+      r.goal = prompt("Study goal", r.goal || "") ?? r.goal;
+      r.due = prompt("Target date", r.due || "") ?? r.due;
+      break;
+    case "top":
+      state.paths.splice(state.paths.indexOf(r), 1);
+      state.paths.unshift(r);
+      break;
+    case "removeItem":
+      r.items.splice(+j, 1);
+      break;
+    case "removePath":
+      if (confirm("Remove this roadmap?"))
+        state.paths.splice(state.paths.indexOf(r), 1);
+      break;
+    case "backup":
+      return download(
+        "CourseShelf-" + date() + ".json",
+        JSON.stringify(state, null, 2),
+      );
+    case "export":
+      return download(
+        "CourseShelf.md",
+        state.notes
+          .map(
+            (n) =>
+              "## " +
+              (parent(n.course)?.name || "") +
+              " / " +
+              (get(n.lesson)?.name || "") +
+              " " +
+              (n.time != null ? clock(n.time) : "") +
+              "\n\n" +
+              n.text +
+              "\n\n" +
+              n.tags,
+          )
+          .join("\n\n"),
+      );
+    default:
+      return;
+  }
+  save();
+  render();
+};
+document.oninput = ({ target: t }) => {
+  if (t.id === "find") {
+    query = t.value;
+    cards();
+  }
+  if (t.id === "cueFind")
+    for (let el of $$(".cues>div"))
+      el.hidden = !el.textContent.toLowerCase().includes(t.value.toLowerCase());
+  if (t.id === "noteFind") {
+    $("#notes").innerHTML = noteList(
+      state.notes.filter(
+        (n) =>
+          !!n.book === (page === "Bookmarks") &&
+          (n.text + n.tags).toLowerCase().includes(t.value.toLowerCase()),
+      ),
+    );
+    icons();
+  }
+};
+document.onchange = async ({ target: t }) => {
+  if (t.dataset.pref) {
+    p[t.dataset.pref] = t.type === "checkbox" ? t.checked : t.value;
+    save();
+  }
+  if (t.dataset.status) {
+    let [id, j] = t.dataset.status.split(":");
+    state.paths.find((x) => x.id === id).items[j].status = t.value;
+    save();
+    render();
+  }
+  switch (t.id) {
+    case "filter":
+      filter = t.value;
+      return cards();
+    case "sort":
+      sort = t.value;
+      return cards();
+    case "speed":
+      media.playbackRate = p.speed = parseFloat(t.value);
+      save();
+      return;
+    case "language":
+      p.lang = t.value;
+      chosen = current.subs.find((s) => s.lang === t.value);
+      save();
+      return study();
+    case "second":
+      second = t.selectedIndex
+        ? await api("file/" + current.subs[t.selectedIndex - 1].id)
+        : [];
+      p.second = t.value;
+      return panel();
+    case "restore":
+      try {
+        let v = JSON.parse(await t.files[0].text());
+        if (
+          v.version !== 1 ||
+          !Array.isArray(v.paths) ||
+          v.paths.some((r) => !/^[\da-f-]+$/.test(r.id)) ||
+          v.notes.some((n) => !/^[\da-f-]+$/.test(n.id))
+        )
+          throw Error();
+        if (confirm("Replace your learning data with this backup?")) {
+          await flush();
+          if (busy || dirty) throw Error();
+          await api("save", { state: v, revision });
+          location.reload();
+        }
+      } catch {
+        toast("Restore failed. Check your backup.");
+      }
+      break;
+  }
+};
+document.onkeydown = (e) => {
+  if (dialog.open) return;
+  if (e.target.id === "global" && e.key === "Enter") {
+    query = e.target.value.trim();
+    if (query) {
+      page = "Search";
+      render();
+    }
+    return;
+  }
+  if (
+    e.target.matches("input,textarea,select,button") ||
+    e.ctrlKey ||
+    e.metaKey
+  )
+    return;
+  if (e.key === "/" && $("#global")) {
+    e.preventDefault();
+    $("#global").focus();
+  }
+  if (!current) return;
+  if (e.altKey && e.key.startsWith("Arrow")) {
+    e.preventDefault();
+    $('[data-do="' + (e.key === "ArrowRight" ? "next" : "prev") + '"]').click();
+  } else if (e.key === "f") $('[data-do="focus"]').click();
+  else if (e.key === "n") $('[data-do="newnote"]').click();
+  else if (media && e.key === " ") {
+    e.preventDefault();
+    media.paused ? media.play() : media.pause();
+  } else if (media && ["ArrowLeft", "ArrowRight"].includes(e.key))
+    seek(position() + (e.key === "ArrowLeft" ? -1 : 1) * (p.skip || 10));
+};
+function tick() {
+  let now = Date.now(),
+    dt = (now - lastTick) / 1000;
+  lastTick = now;
+  if (!current) return;
+  let video = current.kind === "Video",
+    matched = native.id === current.id,
+    playing = media
+      ? !media.paused && !media.seeking
+      : matched && native.state === "2";
+  let t = video ? position() : 0,
+    delta = t - lastTime;
+  lastTime = t;
+  let active = video
+    ? playing && delta > 0 && delta <= dt * 3.5 + 0.4
+    : now - lastInput < 35000 && document.hasFocus();
+  if (!media && video) {
+    $("#signal").textContent = matched
+      ? ({ 1: "Paused", 2: "Playing", 0: "Stopped" }[native.state] ||
+          "Connected") +
+        " · " +
+        clock(native.duration)
+      : "No matching PotPlayer signal · manual completion available";
+    $("#position").textContent = clock(t);
+    $(".native .bar div").style.width =
+      (matched && native.duration ? (t / native.duration) * 100 : 0) + "%";
+    highlight(t);
+  }
+  let pr = prog(current);
+  if (video && (media || matched) && t > 0 && pr.time !== t) {
+    pr.time = t;
+    save(100);
+  }
+  if (!document.hidden && active && dt < 2.5 && !dialog.open) {
+    let day = date();
+    state.activity[day] = (state.activity[day] || 0) + dt;
+    pr.at = now;
+    if (
+      video &&
+      !media &&
+      native.duration > 0 &&
+      t > native.duration - 1.5 &&
+      !pr.done
+    ) {
+      pr.done = true;
+      completion();
+    }
+    save(100);
+  }
+}
+let polling = false,
+  first = true,
+  lastNative;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    let status = await api("status");
+    native = status.native;
+    if (status.error) throw Error(status.error);
+    if (!status.scanning && (first || scanPending)) {
+      let lib = await api("library");
+      ({ courses, stats, issues, root, detected } = lib);
+      if (first) {
+        ({ state, revision } = lib);
+        p = state.prefs;
+        for (let n of state.notes) if (!n.id) n.id = uid();
+      }
+      lessons = courses.flatMap((c) => c.lessons);
+      if (current) {
+        current = get(current.id);
+        if (!current) page = "Library";
+        else course = parent(current.course);
+      }
+      render();
+      if (!first) toast("Library updated");
+      first = scanPending = false;
+    }
+    if (
+      current &&
+      mode === "PotPlayer" &&
+      current.kind === "Video" &&
+      native.id &&
+      native.id !== lastNative &&
+      native.id !== current.id &&
+      Date.now() - openedAt > 1500 &&
+      native.state === "2"
+    )
+      openLesson(get(native.id));
+    lastNative = native.id;
+    tick();
+  } catch (e) {
+    toast(e.message);
+    if (first) app.textContent = "Cannot load CourseShelf. " + e.message;
+  } finally {
+    polling = false;
+  }
+}
+window.addEventListener("beforeunload", (e) => {
+  if (dirty || busy) {
+    flush();
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+window.onunhandledrejection = (e) => toast(e.reason.message);
+let ticker = setInterval(poll, 850);
+poll();

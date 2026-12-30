@@ -1,8 +1,7 @@
 {
   "name": "courseshelf",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Local-first course library and PotPlayer study companion for Windows",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "start": "node server.js",
@@ -12,9 +11,7 @@
     "type": "git",
     "url": "git+https://github.com/cuchim123123/courses-shelf.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "type": "module",
   "bugs": {
     "url": "https://github.com/cuchim123123/courses-shelf/issues"
@@ -31,5 +28,6 @@
     "pdfjs-dist": "^6.5.438",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3"
-  }
+  },
+  "private": true
 }

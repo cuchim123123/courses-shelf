@@ -1,8 +1,14 @@
-node_modules/
 .local/
+node_modules/
 *.log
 test-results/
 playwright-report/
 *.sqlite*
 .env*
+CourseShelf-*.json
+CourseShelf.md
+*.m3u*
+*.srt
+*.mp4
+cookies*
 
