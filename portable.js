@@ -51,7 +51,24 @@ export function validState(s) {
   );
 }
 
-export function migrate(s,aliases={}){
-const fix=x=>aliases[x]||x
-for(let map of [s.progress,s.flags,s.attempts,...Object.values(s.progress).map(p=>p.pages).filter(Boolean)])for(let key of Object.keys(map))if(aliases[key]&&!Object.hasOwn(map,fix(key))){map[fix(key)]=map[key];delete map[key]}
-for(let row of [...s.notes,...s.paths.flatMap(r=>r.items)]){row.course=fix(row.course);if(row.lesson)row.lesson=fix(row.lesson)}return s}
+export function migrate(s, aliases = {}) {
+  const fix = (x) => aliases[x] || x;
+  for (let map of [
+    s.progress,
+    s.flags,
+    s.attempts,
+    ...Object.values(s.progress)
+      .map((p) => p.pages)
+      .filter(Boolean),
+  ])
+    for (let key of Object.keys(map))
+      if (aliases[key] && !Object.hasOwn(map, fix(key))) {
+        map[fix(key)] = map[key];
+        delete map[key];
+      }
+  for (let row of [...s.notes, ...s.paths.flatMap((r) => r.items)]) {
+    row.course = fix(row.course);
+    if (row.lesson) row.lesson = fix(row.lesson);
+  }
+  return s;
+}

@@ -1,4 +1,4 @@
-const phone=window.phone;
+const phone = window.phone;
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
   app = $("#app"),
@@ -73,7 +73,11 @@ const get = (id) => lessons.find((l) => l.id === id),
     Math.round((100 * list.filter(done).length) / (list.length || 1)),
   recent = (c) => Math.max(0, ...c.lessons.map((l) => prog(l).at || 0));
 const bar = (n) => `<div class="bar"><div style="width:${n}%"></div></div>`;
-const uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+const uid = () =>
+  crypto.randomUUID?.() ||
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
 let toastTimer;
 function toast(msg) {
   let o = $("output");
@@ -83,7 +87,8 @@ function toast(msg) {
   toastTimer = setTimeout(() => (o.hidden = true), 4800);
 }
 async function api(url, data) {
-  if(phone)return phone.api(url,data);let r = await fetch(
+  if (phone) return phone.api(url, data);
+  let r = await fetch(
     "/" + url,
     data === undefined
       ? {}
@@ -148,9 +153,10 @@ function render() {
     media.load();
     media = null;
   }
-  if(phone&&current)phone.call("stop");current = null;
-  app.innerHTML = `<aside><div class="brand">${icon("library-big")} CourseShelf</div><nav>${pages.map(([n, i]) => btn("page:" + n, n, i, page === n ? "selected" : "")).join("")}${phone?btn("more","More","ellipsis",["Settings","Activity","Bookmarks"].includes(page)?"selected":""):""}</nav><div class="bottom">${btn("refresh", "Rescan library", "refresh-cw") + btn("page:Settings", "Settings", "settings", page === "Settings" ? "selected" : "") + btn("quit", "Exit CourseShelf", "log-out")}</div></aside>
-<main><header><label class="search">${icon("search")}<input id="global" placeholder="${phone?"Search your library":"Search courses, notes and transcripts"}" value="${esc(page === "Search" ? query : "")}"><kbd>/</kbd></label>${btn("theme", "", p.theme === "Dark" ? "sun" : "moon", "", "Switch theme")}<span class="online">● &nbsp; Local library</span></header>
+  if (phone && current) phone.call("stop");
+  current = null;
+  app.innerHTML = `<aside><div class="brand">${icon("library-big")} CourseShelf</div><nav>${pages.map(([n, i]) => btn("page:" + n, n, i, page === n ? "selected" : "")).join("")}${phone ? btn("more", "More", "ellipsis", ["Settings", "Activity", "Bookmarks"].includes(page) ? "selected" : "") : ""}</nav><div class="bottom">${btn("refresh", "Rescan library", "refresh-cw") + btn("page:Settings", "Settings", "settings", page === "Settings" ? "selected" : "") + btn("quit", "Exit CourseShelf", "log-out")}</div></aside>
+<main><header><label class="search">${icon("search")}<input id="global" placeholder="${phone ? "Search your library" : "Search courses, notes and transcripts"}" value="${esc(page === "Search" ? query : "")}"><kbd>/</kbd></label>${btn("theme", "", p.theme === "Dark" ? "sun" : "moon", "", "Switch theme")}<span class="online">● &nbsp; Local library</span></header>
 <section><div class="row"><h1>${page === "Home" ? "Study overview" : esc(page)}</h1>${page === "Home" ? `<span>${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>` : ""}</div><div id="body"></div></section></main>`;
   $("#body").className = page.toLowerCase() + "-page";
   $("#body").innerHTML = {
@@ -317,7 +323,12 @@ function cards() {
   icons();
 }
 function curriculum(c) {
-  return Object.entries(c.lessons.reduce((m,l)=>{(m[l.module]??=[]).push(l);return m},Object.create(null)))
+  return Object.entries(
+    c.lessons.reduce((m, l) => {
+      (m[l.module] ??= []).push(l);
+      return m;
+    }, Object.create(null)),
+  )
     .map(
       ([m, list], i) =>
         `<details ${list.includes(current) || (!current && !i) ? "open" : ""}><summary>${i + 1}. ${esc(m)} <small>${list.filter(done).length}/${list.length}</small></summary>${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<small>${esc(l.section)}</small>` : "") + btn("open:" + l.id, l.name, done(l) ? "circle-check" : l.kind === "Video" ? "circle-play" : "file-text", current === l ? "selected" : "", l.kind + " · " + (l.duration ? clock(l.duration) : l.file.name))).join("")}</details>`,
@@ -347,7 +358,7 @@ function openLesson(l, time) {
   current = l;
   course = parent(l.course);
   page = "Study";
-  mode = phone?"iPhone":p.player || "PotPlayer";
+  mode = phone ? "iPhone" : p.player || "PotPlayer";
   chosen = l.subs.find((s) => s.lang === p.lang) || l.subs[0];
   seekAfter = time;
   state.progress[l.id] = { ...prog(l), at: Date.now() };
@@ -370,7 +381,7 @@ async function study() {
   lastTime = 0;
   lastInput = 0;
   openedAt = Date.now();
-  app.innerHTML = `<div class="study ${!phone&&p.focus ? "focus" : ""} ${phone||p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
+  app.innerHTML = `<div class="study ${!phone && p.focus ? "focus" : ""} ${phone || p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
 <header>${btn("back", "", "arrow-left", "", "Library") + btn("collapse", "", "panel-left", "", "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + btn("complete", done(l) ? "Completed" : "Mark complete", "check", "primary")}</header>
 <div class="workspace"><div class="outline"><h3>Curriculum</h3>${bar(pct(course.lessons))}${curriculum(course)}</div>
 <div class="lesson"><small>${esc(l.module)} / ${esc(l.kind)}</small><h2>${esc(l.name)}</h2>
@@ -419,7 +430,10 @@ ${
   else tab = "Transcript";
   if (pot) tab = "Notes";
   panel();
-  if(phone){if(!isVideo)await phone.call("stop");else $("#content").replaceChildren()}else if (isVideo && !pot) {
+  if (phone) {
+    if (!isVideo) await phone.call("stop");
+    else $("#content").replaceChildren();
+  } else if (isVideo && !pot) {
     let v = (media = $("video"));
     v.volume = p.volume ?? 0.8;
     v.playbackRate = p.speed || 1;
@@ -453,12 +467,29 @@ ${
   }
   if (!isVideo) await reading(l);
   if (chosen && current === l) await captions(l);
-  if(phone&&isVideo&&current===l){
-const time=seekAfter??(done(l)?0:prog(l).time||0)
-native=phone.status={id:l.id,time,state:"1",duration:l.duration||0}
-const play=phone.auto||seekAfter!=null;phone.auto=false;seekAfter=undefined
-await phone.resource("video",l.file.id,{id:l.id,time,play,skip:+p.skip||10,speed:+p.speed||1,size:+p.caption||17,yellow:p.ink==="Yellow",captions:p.captions===false?[]:tracks})}
-if (pot && seekAfter != null && current === l) {
+  if (phone && isVideo && current === l) {
+    const time = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
+    native = phone.status = {
+      id: l.id,
+      time,
+      state: "1",
+      duration: l.duration || 0,
+    };
+    const play = phone.auto || seekAfter != null;
+    phone.auto = false;
+    seekAfter = undefined;
+    await phone.resource("video", l.file.id, {
+      id: l.id,
+      time,
+      play,
+      skip: +p.skip || 10,
+      speed: +p.speed || 1,
+      size: +p.caption || 17,
+      yellow: p.ink === "Yellow",
+      captions: p.captions === false ? [] : tracks,
+    });
+  }
+  if (pot && seekAfter != null && current === l) {
     let t = seekAfter;
     seekAfter = undefined;
     launch(t);
@@ -478,8 +509,12 @@ async function captions(l) {
   panel();
 }
 async function pdf(f, el) {
-  if(phone){el.innerHTML=btn("showPDF:"+f.id,"Open PDF","file-text","primary");icons();return phone.resource("pdf",f.id)}
-el.innerHTML = "<p>Opening PDF…</p>";
+  if (phone) {
+    el.innerHTML = btn("showPDF:" + f.id, "Open PDF", "file-text", "primary");
+    icons();
+    return phone.resource("pdf", f.id);
+  }
+  el.innerHTML = "<p>Opening PDF…</p>";
   let lib = await import("/pdf.mjs");
   lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
   let loading = lib.getDocument({
@@ -542,7 +577,10 @@ el.innerHTML = "<p>Opening PDF…</p>";
 async function reading(l) {
   let el = $("#content"),
     f = l.file,
-    url = phone&&l.kind==="Image"?await phone.resource("image",f.id):"/file/" + f.id;
+    url =
+      phone && l.kind === "Image"
+        ? await phone.resource("image", f.id)
+        : "/file/" + f.id;
   if (l.kind === "PDF") return pdf(f, el);
   if (l.kind === "Image") {
     el.innerHTML = `<div class="picture"><img src="${url}" alt="Diagram"></div>`;
@@ -557,7 +595,9 @@ async function reading(l) {
     let r = await api("file/" + f.id);
     html = r.html;
   } else {
-    let s = phone?await phone.resource("text",f.id):await (await fetch(url)).text();
+    let s = phone
+      ? await phone.resource("text", f.id)
+      : await (await fetch(url)).text();
     if (f.ext === "quiz") return quiz(l, s, el);
     html =
       f.ext === "md"
@@ -620,11 +660,13 @@ async function reading(l) {
             .flatMap((v) => v.extras)
             .find((v) => v.id === key);
           if (file?.ext === "pdf") {
-            if(phone)return phone.resource("pdf",file.id);modal(file.name, '<div id="pdfViewer"></div>');
+            if (phone) return phone.resource("pdf", file.id);
+            modal(file.name, '<div id="pdfViewer"></div>');
             return pdf(file, $("#pdfViewer"));
           }
           if (file) {
-            if(phone)return phone.resource("share",key);let dl = document.createElement("a");
+            if (phone) return phone.resource("share", key);
+            let dl = document.createElement("a");
             dl.href = "/file/" + key + "?download=1";
             dl.download = file.name;
             dl.click();
@@ -645,7 +687,11 @@ async function reading(l) {
       d.addEventListener(ev, () => (lastInput = Date.now()));
   };
   frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; form-action 'none'"><link rel="stylesheet" href="/math.css"><link rel="stylesheet" href="/code.css"><style>body{font:${+p.font || 18}px/1.72 Georgia;color:${p.theme === "Dark" ? "#e4ece6" : "#203831"};max-width:${p.wide ? "100%" : "68ch"};margin:1em auto;padding:0 22px 60px}img{max-width:100%;height:auto;cursor:zoom-in}img.zoom{max-width:none;width:160%;cursor:zoom-out}table{border-collapse:collapse}td,th{border:1px solid #82958e;padding:8px}pre{overflow:auto}a{color:#329979}h1,h2,h3{font-family:Segoe UI;line-height:1.3}</style>${clean}`;
-  if(phone)frame.srcdoc=frame.srcdoc.replaceAll('href="/math.css"','href="./math.css"').replaceAll('href="/code.css"','href="./code.css"'); el.replaceChildren(frame);
+  if (phone)
+    frame.srcdoc = frame.srcdoc
+      .replaceAll('href="/math.css"', 'href="./math.css"')
+      .replaceAll('href="/code.css"', 'href="./code.css"');
+  el.replaceChildren(frame);
 }
 function panel() {
   if (!current) return;
@@ -713,7 +759,8 @@ async function launch(time) {
   toast("Sent to PotPlayer");
 }
 function seek(t) {
-  if(phone)return phone.call("seek",{time:Math.max(0,t)});if (media) media.currentTime = Math.max(0, t);
+  if (phone) return phone.call("seek", { time: Math.max(0, t) });
+  if (media) media.currentTime = Math.max(0, t);
   else if (current.kind === "Video") launch(Math.max(0, t));
 }
 function neighbor(n) {
@@ -812,7 +859,7 @@ function pathCard(r, compact = false) {
     percent = Math.round(
       (100 * required.filter(complete).length) / (required.length || 1),
     );
-  return `<div class="panel"><div class="row"><h2>${esc(r.name)}</h2><strong>${percent}%</strong></div>${bar(percent)}<p>${esc(r.goal || "")} ${esc(r.due)}</p>${next ? btn("open:" + next.id, "Next · " + next.name, "play", "primary") : ""}${compact ? btn("page:Roadmaps", "View roadmap", "route") : btn("add:" + r.id, "Add content", "plus") + btn("goal:" + r.id, "Goal", "target") + btn("top:" + r.id, "Make current", "pin") + btn("removePath:" + r.id, "", "trash-2", "", "Delete roadmap") + r.items.map((i, j) => `<div class="item" draggable="true" data-path="${r.id}" data-item="${j}">${icon("grip-vertical")}<div><small>${esc(i.phase)} / ${esc(i.section)} · ${esc(i.priority)}</small>${btn("open:" + (targets(i).find((l) => !done(l)) || targets(i)[0])?.id, get(i.lesson)?.name || i.module || parent(i.course)?.name || "Unavailable")}</div><select data-status="${r.id}:${j}">${opts(["Required", "Optional", "Skipped", "Completed"], i.status)}</select>${phone?btn("raise:"+r.id+":"+j,"","arrow-up","","Move up")+btn("lower:"+r.id+":"+j,"","arrow-down","","Move down"):""}${btn("removeItem:" + r.id + ":" + j, "", "x", "", "Remove")}</div>`).join("")} </div>`;
+  return `<div class="panel"><div class="row"><h2>${esc(r.name)}</h2><strong>${percent}%</strong></div>${bar(percent)}<p>${esc(r.goal || "")} ${esc(r.due)}</p>${next ? btn("open:" + next.id, "Next · " + next.name, "play", "primary") : ""}${compact ? btn("page:Roadmaps", "View roadmap", "route") : btn("add:" + r.id, "Add content", "plus") + btn("goal:" + r.id, "Goal", "target") + btn("top:" + r.id, "Make current", "pin") + btn("removePath:" + r.id, "", "trash-2", "", "Delete roadmap") + r.items.map((i, j) => `<div class="item" draggable="true" data-path="${r.id}" data-item="${j}">${icon("grip-vertical")}<div><small>${esc(i.phase)} / ${esc(i.section)} · ${esc(i.priority)}</small>${btn("open:" + (targets(i).find((l) => !done(l)) || targets(i)[0])?.id, get(i.lesson)?.name || i.module || parent(i.course)?.name || "Unavailable")}</div><select data-status="${r.id}:${j}">${opts(["Required", "Optional", "Skipped", "Completed"], i.status)}</select>${phone ? btn("raise:" + r.id + ":" + j, "", "arrow-up", "", "Move up") + btn("lower:" + r.id + ":" + j, "", "arrow-down", "", "Move down") : ""}${btn("removeItem:" + r.id + ":" + j, "", "x", "", "Remove")}</div>`).join("")} </div>`;
 }
 function roadmaps() {
   return (
@@ -842,10 +889,15 @@ function addItem(r) {
   $("#pick").onchange();
 }
 function settings() {
-  return `<div class="panel"><h2>Playback</h2><div class="desktopOnly"><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label></div><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Autoplay consecutive ${phone?"":"browser "}videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> ${phone?"Video":"Browser"} captions</label></div>
-<div class="panel"><h2>Local library</h2>${phone?btn("choose","Change folder","folder-open")+"<p>Keep files downloaded. If permission expires, select the parent folder again in Files.</p>":""}<p>${esc(root)} · ${courses.length} courses · ${lessons.length} lessons</p><p>${stats.documents} readings · ${stats.total} image references · ${stats.missing.length} unresolved</p>${[...stats.missing, ...issues, ...lessons.filter((l) => l.kind === "Video" && !l.subs.length).map((l) => "No subtitles · " + l.name)].map((x) => `<p>${esc(x)}</p>`).join("")}${btn("refresh", "Rescan", "refresh-cw")}</div><div class="panel"><h2>Personal data</h2>${btn("backup", "Save backup", "download")}<label>Restore CourseShelf backup<input type="file" id="restore" accept=".json"></label></div>`;
+  return `<div class="panel"><h2>Playback</h2><div class="desktopOnly"><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label></div><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Autoplay consecutive ${phone ? "" : "browser "}videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> ${phone ? "Video" : "Browser"} captions</label></div>
+<div class="panel"><h2>Local library</h2>${phone ? btn("choose", "Change folder", "folder-open") + "<p>Keep files downloaded. If permission expires, select the parent folder again in Files.</p>" : ""}<p>${esc(root)} · ${courses.length} courses · ${lessons.length} lessons</p><p>${stats.documents} readings · ${stats.total} image references · ${stats.missing.length} unresolved</p>${[...stats.missing, ...issues, ...lessons.filter((l) => l.kind === "Video" && !l.subs.length).map((l) => "No subtitles · " + l.name)].map((x) => `<p>${esc(x)}</p>`).join("")}${btn("refresh", "Rescan", "refresh-cw")}</div><div class="panel"><h2>Personal data</h2>${btn("backup", "Save backup", "download")}<label>Restore CourseShelf backup<input type="file" id="restore" accept=".json"></label></div>`;
 }
-function download(name, text) {if(phone)return phone.call("export",{markdown:name.endsWith(".md"),value:text});
+function download(name, text) {
+  if (phone)
+    return phone.call("export", {
+      markdown: name.endsWith(".md"),
+      value: text,
+    });
   let a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   a.download = name;
@@ -934,14 +986,29 @@ document.onclick = async (e) => {
     n = state.notes.find((x) => x.id === id),
     f = c ? (state.flags[id] ??= {}) : null;
   switch (a) {
-    case "showPDF":return phone.resource("pdf",id);case "pdf":if(phone)return phone.resource("pdf",id); {
-      let f = [current.file, ...current.extras].find((f) => f.id === id);
-      modal(f.name, '<div id="pdfViewer"></div>');
-      return pdf(f, $("#pdfViewer"));
-    }
+    case "showPDF":
+      return phone.resource("pdf", id);
+    case "pdf":
+      if (phone) return phone.resource("pdf", id);
+      {
+        let f = [current.file, ...current.extras].find((f) => f.id === id);
+        modal(f.name, '<div id="pdfViewer"></div>');
+        return pdf(f, $("#pdfViewer"));
+      }
     case "close":
       return dialog.close();
-    case "more":return modal("More",'<div class="more">'+btn("page:Bookmarks","Bookmarks","bookmark")+btn("page:Activity","Activity","chart-no-axes-column")+btn("page:Settings","Settings & backup","settings")+btn("refresh","Rescan library","refresh-cw")+'</div>'); case "page":dialog.close();
+    case "more":
+      return modal(
+        "More",
+        '<div class="more">' +
+          btn("page:Bookmarks", "Bookmarks", "bookmark") +
+          btn("page:Activity", "Activity", "chart-no-axes-column") +
+          btn("page:Settings", "Settings & backup", "settings") +
+          btn("refresh", "Rescan library", "refresh-cw") +
+          "</div>",
+      );
+    case "page":
+      dialog.close();
       page = id;
       query = "";
       break;
@@ -950,9 +1017,13 @@ document.onclick = async (e) => {
       theme();
       save();
       return render();
-    case "choose":return phone.choose();case "refresh":dialog.close();
+    case "choose":
+      return phone.choose();
+    case "refresh":
+      dialog.close();
       await api("refresh", {});
-      scanPending = true;if(phone)return poll();
+      scanPending = true;
+      if (phone) return poll();
       return toast("Scanning local courses…");
     case "quit":
       await flush();
@@ -1003,7 +1074,11 @@ document.onclick = async (e) => {
       break;
     case "collapse":
     case "focus":
-      if(phone){$(".study").classList.toggle("collapsed");return}p[a] = !p[a];
+      if (phone) {
+        $(".study").classList.toggle("collapsed");
+        return;
+      }
+      p[a] = !p[a];
       $(".study").classList.toggle(a === "collapse" ? "collapsed" : "focus");
       save();
       return;
@@ -1109,7 +1184,14 @@ document.onclick = async (e) => {
       state.paths.splice(state.paths.indexOf(r), 1);
       state.paths.unshift(r);
       break;
-    case "raise":case "lower":{let k=+j+(a==="raise"?-1:1);if(k>=0&&k<r.items.length)r.items.splice(k,0,...r.items.splice(+j,1));break}case "removeItem":
+    case "raise":
+    case "lower": {
+      let k = +j + (a === "raise" ? -1 : 1);
+      if (k >= 0 && k < r.items.length)
+        r.items.splice(k, 0, ...r.items.splice(+j, 1));
+      break;
+    }
+    case "removeItem":
       r.items.splice(+j, 1);
       break;
     case "removePath":
@@ -1184,7 +1266,9 @@ document.onchange = async ({ target: t }) => {
       sort = t.value;
       return cards();
     case "speed":
-      p.speed=parseFloat(t.value);if(phone)await phone.call("rate",{speed:p.speed});else media.playbackRate=p.speed;
+      p.speed = parseFloat(t.value);
+      if (phone) await phone.call("rate", { speed: p.speed });
+      else media.playbackRate = p.speed;
       save();
       return;
     case "language":
@@ -1268,7 +1352,8 @@ function tick() {
   let active = video
     ? playing && delta > 0 && delta <= dt * 3.5 + 0.4
     : now - lastInput < 35000 && document.hasFocus();
-  if(phone&&video)highlight(t);else if (!media && video) {
+  if (phone && video) highlight(t);
+  else if (!media && video) {
     $("#signal").textContent = matched
       ? ({ 1: "Paused", 2: "Playing", 0: "Stopped" }[native.state] ||
           "Connected") +
@@ -1281,9 +1366,15 @@ function tick() {
     highlight(t);
   }
   let pr = prog(current);
-  if (video && (media || matched) && t > 0 && pr.time !== t) {
+  if (
+    video &&
+    (media || matched) &&
+    t >= 0 &&
+    pr.time !== t &&
+    (t > 0 || (phone && native.duration > 0))
+  ) {
     pr.time = t;
-    save(100);
+    save(phone ? 250 : 100);
   }
   if (!document.hidden && active && dt < 2.5 && !dialog.open) {
     let day = date();
@@ -1291,7 +1382,8 @@ function tick() {
     pr.at = now;
     if (
       video &&
-      !media && !phone &&
+      !media &&
+      !phone &&
       native.duration > 0 &&
       t > native.duration - 1.5 &&
       !pr.done
@@ -1299,7 +1391,7 @@ function tick() {
       pr.done = true;
       completion();
     }
-    save(100);
+    save(phone ? 250 : 100);
   }
 }
 let polling = false,
@@ -1358,20 +1450,35 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 window.onunhandledrejection = (e) => toast(e.reason.message);
-let ticker=phone?null:setInterval(poll,850)
-if(phone){
-window.phoneRefresh=()=>{scanPending=true;return poll()}
-window.playback=event=>{
- if(!current||current.id!==event.id)return
- native=phone.status=event
- if(event.kind==="failed")return toast("Playback unavailable. Check the file is downloaded and compatible.")
- tick()
- if(event.kind==="ended"){
- prog(current).done=true;save();completion()
- if(p.autoplay&&neighbor(1)?.kind==="Video"){phone.auto=true;openLesson(neighbor(1))}
- }
-}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()})
-setInterval(()=>{if(current&&current.kind!=="Video"&&!document.hidden)tick()},1500)
+let ticker = phone ? null : setInterval(poll, 850);
+if (phone) {
+  window.phoneRefresh = () => {
+    scanPending = true;
+    return poll();
+  };
+  window.playback = (event) => {
+    if (!current || current.id !== event.id) return;
+    native = phone.status = event;
+    if (event.kind === "failed")
+      return toast(
+        "Playback unavailable. Check the file is downloaded and compatible.",
+      );
+    tick();
+    if (event.kind === "ended") {
+      prog(current).done = true;
+      save();
+      completion();
+      if (p.autoplay && neighbor(1)?.kind === "Video") {
+        phone.auto = true;
+        openLesson(neighbor(1));
+      }
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flush();
+  });
+  setInterval(() => {
+    if (current && current.kind !== "Video" && !document.hidden) tick();
+  }, 1500);
 }
 poll();

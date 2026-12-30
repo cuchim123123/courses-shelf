@@ -9,7 +9,12 @@ xcrun simctl install "$device" .local/iphonesimulator/Payload/CourseShelf.app
 docs="$(xcrun simctl get_app_container "$device" "$app" data)/Documents"
 dir="$docs/Fixtures/Example"
 mkdir -p "$dir/02@First" "$dir/10@Last"
-printf synthetic > "$dir/02@First/01@Example.mp4"
+python3 - "$dir/02@First/01@Example.wav" <<'PY'
+import sys, wave
+with wave.open(sys.argv[1], 'wb') as stream:
+    stream.setparams((1,2,16000,0,'NONE','silent'))
+    stream.writeframes(bytes(4*16000*2))
+PY
 printf '1\n00:00:00,000 --> 00:00:02,000\nLocal example\n' > "$dir/02@First/01@Example.srt"
 echo '<img src="a%20%22b%22.png"><script>throw Error("unsafe")</script>' > "$dir/10@Last/page.html"
 echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' | base64 -D > "$dir/10@Last/a _b_.png"

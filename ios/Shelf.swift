@@ -123,7 +123,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
  var pip = false
  var resume = false
  var simulate = false
- var currentHeight:CGFloat = 0
+
  override func viewDidLoad(){
   super.viewDidLoad()
   view.backgroundColor = UIColor(red:0.07,green:0.23,blue:0.2,alpha:1)
@@ -307,6 +307,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
   playerVC.view.isHidden = false
   view.setNeedsLayout()
   statusObservation = v.currentItem?.observe(\.status,options:[.initial,.new]){ [weak self] item,_ in
+   if item.status == .readyToPlay {DispatchQueue.main.async {self?.snapshot()}}
    if item.status == .failed {DispatchQueue.main.async {self?.event("failed")}}
   }
   observer = v.addPeriodicTimeObserver(forInterval:CMTime(seconds:0.4,preferredTimescale:600),queue:.main){ [weak self] _ in self?.snapshot() }
@@ -330,7 +331,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
   view.setNeedsLayout()
  }
  func seek(_ seconds:Double){
-  player?.seek(to:CMTime(seconds:max(0,seconds),preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero)
+  player?.seek(to:CMTime(seconds:max(0,seconds),preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero){ [weak self] _ in DispatchQueue.main.async { self?.snapshot() } }
  }
  @objc func jump(_ gesture:UITapGestureRecognizer){
   guard let v = player else {return}
@@ -342,7 +343,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
   guard let v = player else {return}
   let time = v.currentTime().seconds,duration = v.currentItem?.duration.seconds ?? 0
   guard time.isFinite else {return}
-  let row = captions.first{($0["a"] as? Double ?? 0)<=time && ($0["b"] as? Double ?? 0)>time}
+  let row = captions.first{($0["a"] as? Double ?? 0) <= time && ($0["b"] as? Double ?? 0) > time}
   label.text = row?["v"] as? String
   label.isHidden = row == nil
   let args:JSON = ["id":active,"time":time,"duration":duration.isFinite ? duration : 0,"state":v.timeControlStatus == .playing ? "2" : "1","kind":kind]

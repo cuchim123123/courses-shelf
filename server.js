@@ -1,4 +1,4 @@
-import {validState,migrate} from "./portable.js";
+import { validState, migrate } from "./portable.js";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
@@ -44,7 +44,8 @@ function refresh() {
     workerData: { root, cache: path.join(dir, "index.json") },
   });
   w.on("message", (r) => {
-    data = r; migrate(state,r.aliases);
+    data = r;
+    migrate(state, r.aliases);
     lookup = new Map(
       Object.values(r.files)
         .filter((f) => video.test(f.ext))
@@ -154,7 +155,8 @@ const server = http.createServer(async (req, res) => {
           });
         }
         let s = b.state;
-        if (!validState(s)) throw Error("Invalid backup");migrate(s,data?.aliases);
+        if (!validState(s)) throw Error("Invalid backup");
+        migrate(s, data?.aliases);
         db.prepare("INSERT INTO journal VALUES(?,?,?)").run(
           revision + 1,
           JSON.stringify(s),

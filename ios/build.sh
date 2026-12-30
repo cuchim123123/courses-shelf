@@ -4,6 +4,7 @@ sdk=$1
 out=".local/$sdk/Payload/CourseShelf.app"
 mkdir -p "$out"
 cp -R .local/site "$out/site"
+python3 ios/icon.py "$out"
 cp ios/Info.plist "$out/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$out/Info.plist"
 target=arm64-apple-ios17.0
