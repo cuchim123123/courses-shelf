@@ -185,7 +185,7 @@ export function repair(file, files) {
   };
 }
 export function scan(root, cache = {}) {
-  let courses = [],
+  const portable=(a,b)=>path.relative(a,b).split(path.sep).join("\\").normalize();const aliases={};let courses = [],
     files = {},
     issues = [],
     next = {},
@@ -225,7 +225,7 @@ export function scan(root, cache = {}) {
       : [entry]) {
       let dir = spec ? path.join(top, sub.name) : top,
         c = spec ? indexed(meta.courses, sub.name) || {} : meta || {};
-      let id = hash(c.id || dir),
+      let oldId=hash(c.id||dir),id=hash(c.id||"folder:"+portable(root,dir)),
         course = {
           id,
           name: c.name?.trim() || clean(sub.name),
@@ -234,7 +234,7 @@ export function scan(root, cache = {}) {
           provider: c.partnerName || "",
           lessons: [],
         };
-      let map = new Map(),
+      if(oldId!==id)aliases[oldId]=id;let map = new Map(),
         groups = new Map(),
         embedded = new Set();
       function walk(folder) {
@@ -253,12 +253,12 @@ export function scan(root, cache = {}) {
             continue;
           try {
             let st = fs.statSync(safe(root, p)),
-              key = hash(p),
+              key = hash("file:"+portable(root,p)),
               stamp = st.size + "-" + st.mtimeMs;
-            if (!st.size) throw Error("Empty");
+            aliases[hash(p)]=key; if (!st.size) throw Error("Empty");
             let f = { path: p, name: x.name, ext, id: key },
               info = cache[key]?.stamp === stamp ? cache[key] : { stamp };
-            if (/^(mp4|m4v|mov)$/.test(ext)) info.duration ??= duration(p);
+            if (/^(mp4|m4v|mov)$/.test(ext)) info.duration ??= st.duration ?? duration(p);
             if (subtitle.test(ext))
               info.cues ??= cues(fs.readFileSync(p, "utf8"));
             next[key] = info;
@@ -313,11 +313,11 @@ export function scan(root, cache = {}) {
           let uid = hash(
             id +
               "/" +
-              (a?.id || path.relative(dir, folder)) +
+              (a?.id || portable(dir, folder)) +
               "/" +
-              (main.length === 1 && a ? "" : f.name),
+              (main.length === 1 && a ? "" : f.name.normalize()),
           );
-          if (seen.has(uid)) continue;
+          const legacy=hash(oldId+"/"+(a?.id||path.relative(dir,folder))+"/"+(main.length===1&&a?"":f.name));if(legacy!==uid)aliases[legacy]=uid; if (seen.has(uid)) continue;
           seen.add(uid);
           let subs = items
             .filter(
@@ -357,5 +357,5 @@ export function scan(root, cache = {}) {
       if (course.lessons.length) courses.push(course);
     }
   }
-  return { courses, files, stats, issues, cache: next };
+  return { courses, files, stats, issues, cache: next,aliases };
 }

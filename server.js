@@ -1,3 +1,4 @@
+import {validState,migrate} from "./portable.js";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
@@ -43,7 +44,7 @@ function refresh() {
     workerData: { root, cache: path.join(dir, "index.json") },
   });
   w.on("message", (r) => {
-    data = r;
+    data = r; migrate(state,r.aliases);
     lookup = new Map(
       Object.values(r.files)
         .filter((f) => video.test(f.ext))
@@ -95,58 +96,6 @@ function sendFile(req, res, file, type) {
   fs.createReadStream(file, { start, end })
     .on("error", () => res.destroy())
     .pipe(res);
-}
-function validState(s) {
-  const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-  const string = (x) => typeof x === "string";
-  const id = (x) => string(x) && /^[a-f0-9-]{1,50}$/.test(x);
-  const map = (x, check) =>
-    obj(x) && Object.entries(x).every(([k, v]) => id(k) && check(v));
-  return (
-    s?.version === 1 &&
-    obj(s.prefs) &&
-    Object.values(s.prefs).every((x) =>
-      ["string", "number", "boolean"].includes(typeof x),
-    ) &&
-    map(
-      s.progress,
-      (v) =>
-        obj(v) &&
-        ["time", "at", "scroll"].every(
-          (k) => v[k] == null || Number.isFinite(v[k]),
-        ),
-    ) &&
-    map(
-      s.flags,
-      (v) =>
-        obj(v) &&
-        (!v.collections ||
-          (Array.isArray(v.collections) && v.collections.every(string))),
-    ) &&
-    map(s.attempts, Array.isArray) &&
-    map(s.activity, (v) => Number.isFinite(v) && v >= 0) &&
-    Array.isArray(s.notes) &&
-    s.notes.every(
-      (n) =>
-        obj(n) &&
-        id(n.id) &&
-        id(n.course) &&
-        (!n.lesson || id(n.lesson)) &&
-        string(n.text) &&
-        string(n.tags),
-    ) &&
-    Array.isArray(s.paths) &&
-    s.paths.every(
-      (r) =>
-        obj(r) &&
-        id(r.id) &&
-        string(r.name) &&
-        Array.isArray(r.items) &&
-        r.items.every(
-          (i) => obj(i) && id(i.course) && (!i.lesson || id(i.lesson)),
-        ),
-    )
-  );
 }
 let host;
 const server = http.createServer(async (req, res) => {
@@ -205,7 +154,7 @@ const server = http.createServer(async (req, res) => {
           });
         }
         let s = b.state;
-        if (!validState(s)) throw Error("Invalid backup");
+        if (!validState(s)) throw Error("Invalid backup");migrate(s,data?.aliases);
         db.prepare("INSERT INTO journal VALUES(?,?,?)").run(
           revision + 1,
           JSON.stringify(s),

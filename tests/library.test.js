@@ -1,3 +1,4 @@
+import { migrate } from "../portable.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -72,3 +73,5 @@ test("Junctions cannot expose adjacent folders", () => {
   );
   fs.unlinkSync(dir);
 });
+
+test("path independent IDs and legacy references",()=>{let a=scan(root),other=fs.mkdtempSync(path.resolve(".local","clone-"));fs.cpSync(root,other,{recursive:true});assert.deepEqual(scan(other).courses,a.courses);let s={progress:{aa:{time:12}},flags:{},attempts:{},notes:[{course:"bb",lesson:"aa"}],paths:[{items:[{course:"bb"}]}]};migrate(s,{aa:"cc",bb:"dd"});assert.equal(s.progress.cc.time,12);assert.equal(s.notes[0].lesson,"cc");assert.equal(s.paths[0].items[0].course,"dd")})
