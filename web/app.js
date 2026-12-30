@@ -149,8 +149,8 @@ function render() {
     media = null;
   }
   if(phone&&current)phone.call("stop");current = null;
-  app.innerHTML = `<aside><div class="brand">${icon("library-big")} CourseShelf</div><nav>${pages.map(([n, i]) => btn("page:" + n, n, i, page === n ? "selected" : "")).join("")}</nav><div class="bottom">${btn("refresh", "Rescan library", "refresh-cw") + btn("page:Settings", "Settings", "settings", page === "Settings" ? "selected" : "") + btn("quit", "Exit CourseShelf", "log-out")}</div></aside>
-<main><header><label class="search">${icon("search")}<input id="global" placeholder="Search courses, notes and transcripts" value="${esc(page === "Search" ? query : "")}"><kbd>/</kbd></label>${btn("theme", "", p.theme === "Dark" ? "sun" : "moon", "", "Switch theme")}<span class="online">● &nbsp; Local library</span></header>
+  app.innerHTML = `<aside><div class="brand">${icon("library-big")} CourseShelf</div><nav>${pages.map(([n, i]) => btn("page:" + n, n, i, page === n ? "selected" : "")).join("")}${phone?btn("more","More","ellipsis",["Settings","Activity","Bookmarks"].includes(page)?"selected":""):""}</nav><div class="bottom">${btn("refresh", "Rescan library", "refresh-cw") + btn("page:Settings", "Settings", "settings", page === "Settings" ? "selected" : "") + btn("quit", "Exit CourseShelf", "log-out")}</div></aside>
+<main><header><label class="search">${icon("search")}<input id="global" placeholder="${phone?"Search your library":"Search courses, notes and transcripts"}" value="${esc(page === "Search" ? query : "")}"><kbd>/</kbd></label>${btn("theme", "", p.theme === "Dark" ? "sun" : "moon", "", "Switch theme")}<span class="online">● &nbsp; Local library</span></header>
 <section><div class="row"><h1>${page === "Home" ? "Study overview" : esc(page)}</h1>${page === "Home" ? `<span>${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span>` : ""}</div><div id="body"></div></section></main>`;
   $("#body").className = page.toLowerCase() + "-page";
   $("#body").innerHTML = {
@@ -317,7 +317,7 @@ function cards() {
   icons();
 }
 function curriculum(c) {
-  return Object.entries(Object.groupBy(c.lessons, (l) => l.module))
+  return Object.entries(c.lessons.reduce((m,l)=>{(m[l.module]??=[]).push(l);return m},Object.create(null)))
     .map(
       ([m, list], i) =>
         `<details ${list.includes(current) || (!current && !i) ? "open" : ""}><summary>${i + 1}. ${esc(m)} <small>${list.filter(done).length}/${list.length}</small></summary>${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<small>${esc(l.section)}</small>` : "") + btn("open:" + l.id, l.name, done(l) ? "circle-check" : l.kind === "Video" ? "circle-play" : "file-text", current === l ? "selected" : "", l.kind + " · " + (l.duration ? clock(l.duration) : l.file.name))).join("")}</details>`,
@@ -370,7 +370,7 @@ async function study() {
   lastTime = 0;
   lastInput = 0;
   openedAt = Date.now();
-  app.innerHTML = `<div class="study ${p.focus ? "focus" : ""} ${p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
+  app.innerHTML = `<div class="study ${!phone&&p.focus ? "focus" : ""} ${phone||p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
 <header>${btn("back", "", "arrow-left", "", "Library") + btn("collapse", "", "panel-left", "", "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + btn("complete", done(l) ? "Completed" : "Mark complete", "check", "primary")}</header>
 <div class="workspace"><div class="outline"><h3>Curriculum</h3>${bar(pct(course.lessons))}${curriculum(course)}</div>
 <div class="lesson"><small>${esc(l.module)} / ${esc(l.kind)}</small><h2>${esc(l.name)}</h2>
@@ -395,7 +395,7 @@ ${
       }</div>`
     : `<div class="row">${btn("smaller", "A−") + btn("larger", "A+") + btn("width", "Reading width", "move-horizontal")}</div>`
 }
-<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for matching media</p>${bar(0)}</div>` : isVideo ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
+<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for matching media</p>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
 <div class="row wrap">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
 <div id="companion"></div></div>
 <div class="side" style="width:${+p.side || 355}px"><div id="grip"></div><div class="row tabs">${["Transcript", "Notes", "Files"].map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
@@ -620,11 +620,11 @@ async function reading(l) {
             .flatMap((v) => v.extras)
             .find((v) => v.id === key);
           if (file?.ext === "pdf") {
-            modal(file.name, '<div id="pdfViewer"></div>');
+            if(phone)return phone.resource("pdf",file.id);modal(file.name, '<div id="pdfViewer"></div>');
             return pdf(file, $("#pdfViewer"));
           }
           if (file) {
-            let dl = document.createElement("a");
+            if(phone)return phone.resource("share",key);let dl = document.createElement("a");
             dl.href = "/file/" + key + "?download=1";
             dl.download = file.name;
             dl.click();
@@ -812,7 +812,7 @@ function pathCard(r, compact = false) {
     percent = Math.round(
       (100 * required.filter(complete).length) / (required.length || 1),
     );
-  return `<div class="panel"><div class="row"><h2>${esc(r.name)}</h2><strong>${percent}%</strong></div>${bar(percent)}<p>${esc(r.goal || "")} ${esc(r.due)}</p>${next ? btn("open:" + next.id, "Next · " + next.name, "play", "primary") : ""}${compact ? btn("page:Roadmaps", "View roadmap", "route") : btn("add:" + r.id, "Add content", "plus") + btn("goal:" + r.id, "Goal", "target") + btn("top:" + r.id, "Make current", "pin") + btn("removePath:" + r.id, "", "trash-2", "", "Delete roadmap") + r.items.map((i, j) => `<div class="item" draggable="true" data-path="${r.id}" data-item="${j}">${icon("grip-vertical")}<div><small>${esc(i.phase)} / ${esc(i.section)} · ${esc(i.priority)}</small>${btn("open:" + (targets(i).find((l) => !done(l)) || targets(i)[0])?.id, get(i.lesson)?.name || i.module || parent(i.course)?.name || "Unavailable")}</div><select data-status="${r.id}:${j}">${opts(["Required", "Optional", "Skipped", "Completed"], i.status)}</select>${btn("removeItem:" + r.id + ":" + j, "", "x", "", "Remove")}</div>`).join("")} </div>`;
+  return `<div class="panel"><div class="row"><h2>${esc(r.name)}</h2><strong>${percent}%</strong></div>${bar(percent)}<p>${esc(r.goal || "")} ${esc(r.due)}</p>${next ? btn("open:" + next.id, "Next · " + next.name, "play", "primary") : ""}${compact ? btn("page:Roadmaps", "View roadmap", "route") : btn("add:" + r.id, "Add content", "plus") + btn("goal:" + r.id, "Goal", "target") + btn("top:" + r.id, "Make current", "pin") + btn("removePath:" + r.id, "", "trash-2", "", "Delete roadmap") + r.items.map((i, j) => `<div class="item" draggable="true" data-path="${r.id}" data-item="${j}">${icon("grip-vertical")}<div><small>${esc(i.phase)} / ${esc(i.section)} · ${esc(i.priority)}</small>${btn("open:" + (targets(i).find((l) => !done(l)) || targets(i)[0])?.id, get(i.lesson)?.name || i.module || parent(i.course)?.name || "Unavailable")}</div><select data-status="${r.id}:${j}">${opts(["Required", "Optional", "Skipped", "Completed"], i.status)}</select>${phone?btn("raise:"+r.id+":"+j,"","arrow-up","","Move up")+btn("lower:"+r.id+":"+j,"","arrow-down","","Move down"):""}${btn("removeItem:" + r.id + ":" + j, "", "x", "", "Remove")}</div>`).join("")} </div>`;
 }
 function roadmaps() {
   return (
@@ -941,7 +941,7 @@ document.onclick = async (e) => {
     }
     case "close":
       return dialog.close();
-    case "page":
+    case "more":return modal("More",'<div class="more">'+btn("page:Bookmarks","Bookmarks","bookmark")+btn("page:Activity","Activity","chart-no-axes-column")+btn("page:Settings","Settings & backup","settings")+btn("refresh","Rescan library","refresh-cw")+'</div>'); case "page":dialog.close();
       page = id;
       query = "";
       break;
@@ -950,7 +950,7 @@ document.onclick = async (e) => {
       theme();
       save();
       return render();
-    case "choose":return phone.choose();case "refresh":
+    case "choose":return phone.choose();case "refresh":dialog.close();
       await api("refresh", {});
       scanPending = true;if(phone)return poll();
       return toast("Scanning local courses…");
@@ -1003,7 +1003,7 @@ document.onclick = async (e) => {
       break;
     case "collapse":
     case "focus":
-      p[a] = !p[a];
+      if(phone){$(".study").classList.toggle("collapsed");return}p[a] = !p[a];
       $(".study").classList.toggle(a === "collapse" ? "collapsed" : "focus");
       save();
       return;
@@ -1109,7 +1109,7 @@ document.onclick = async (e) => {
       state.paths.splice(state.paths.indexOf(r), 1);
       state.paths.unshift(r);
       break;
-    case "removeItem":
+    case "raise":case "lower":{let k=+j+(a==="raise"?-1:1);if(k>=0&&k<r.items.length)r.items.splice(k,0,...r.items.splice(+j,1));break}case "removeItem":
       r.items.splice(+j, 1);
       break;
     case "removePath":

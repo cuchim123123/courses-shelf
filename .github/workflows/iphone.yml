@@ -1,17 +1,22 @@
 name: CourseShelf iPhone
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Standard macOS runner
+        type: choice
+        options: [macos-latest, macos-15-intel, macos-15]
   push:
     branches: [main]
     paths: ['ios/**','web/**','library.js','portable.js','package*.json','.github/workflows/iphone.yml']
 permissions:
   contents: read
 concurrency:
-  group: iphone-${{ github.ref }}
+  group: iphone-${{ github.ref }}-${{ inputs.runner || 'macos-15-intel' }}
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +30,11 @@ jobs:
       - run: node ios/bundle.js
       - name: Compile and package arm64 IPA
         run: bash ios/build.sh iphoneos
-      - name: Exercise synthetic library in iPhone Simulator
-        run: bash ios/simulator.sh
       - uses: actions/upload-artifact@v4
         with:
           name: CourseShelf-iPhone
           path: .local/CourseShelf.ipa
           if-no-files-found: error
+      - name: Exercise synthetic library in iPhone Simulator
+        run: bash ios/simulator.sh
 

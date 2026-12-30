@@ -1,1 +1,67 @@
-.iphone [data-do=player],.iphone [data-do=quit],.iphone .desktopOnly{display:none}
+.iphone{font-family:-apple-system,BlinkMacSystemFont,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.iphone body{font-family:inherit;overscroll-behavior:none}
+.iphone [data-do=player],.iphone [data-do=quit],.iphone .desktopOnly,.iphone .online,.iphone kbd,.iphone .brand,.iphone .bottom,.iphone aside nav button:nth-child(n+5){display:none}
+.iphone button,.iphone summary{min-height:44px;touch-action:manipulation}
+.iphone input,.iphone textarea,.iphone select{font-size:16px;min-height:44px;min-width:0}
+.iphone aside{display:block;position:fixed;inset:auto 0 0;width:auto;background:var(--panel);border-top:1px solid var(--line);padding:4px 4px 6px;z-index:3}
+.iphone aside nav{display:grid;grid-template-columns:repeat(5,1fr);gap:1px}
+.iphone aside nav button,.iphone aside nav button:last-child{display:flex;justify-content:center;flex-direction:column;color:var(--muted);gap:3px;font-size:11px;margin:0;padding:5px 0;width:100%;font-weight:550}
+.iphone nav button.selected{color:var(--accent);background:var(--tint)}
+.iphone main{margin:0 auto;padding-bottom:76px}
+.iphone main header{height:58px;gap:6px;padding:7px 15px;background:var(--bg);border:0}
+.iphone .search{flex:1;background:var(--panel);padding:0 10px;border:1px solid var(--line);border-radius:14px}
+.iphone .search input{min-width:0}
+.iphone section{padding:16px}
+.iphone h1{font-size:29px;letter-spacing:-1px}
+.iphone h2{font-size:20px}
+.iphone .hero{align-items:flex-start;padding:20px 18px 82px}
+.iphone .hero>div{width:100%}
+.iphone .hero h2{font-size:26px}
+.iphone .hero .art{display:block;max-width:76%;height:auto;opacity:1}
+.iphone .hero button{padding:10px;gap:6px;font-size:13px}
+.iphone .numbers{grid-template-columns:1fr 1fr;gap:18px 0;margin:16px 0 22px}
+.iphone .numbers>div{padding:0 12px;gap:10px}
+.iphone .numbers>div:nth-child(2){border:none}
+.iphone .numbers strong{font-size:18px}
+.iphone .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.iphone .grid.list{grid-template-columns:1fr}
+.iphone .info{min-width:0}
+.iphone .info button{min-height:0}
+.iphone .tools button{width:44px}
+.iphone .cover{height:104px}
+.iphone .list .cover{height:auto}
+.iphone #find{flex:1 0 100%}
+.iphone #filter,.iphone #sort{flex:1;max-width:45%}
+.iphone .row:has(h1)>span{display:none}
+.iphone .panel{padding:15px}
+.iphone .item{display:flex;flex-wrap:wrap;gap:5px}
+.iphone .item>div{min-width:70%}
+.iphone .item select{flex:1}
+.iphone dialog{max-height:94dvh;border-radius:21px;padding:18px;width:96%;overscroll-behavior:contain}
+.iphone dialog .row{flex-wrap:nowrap}
+.iphone .more button{width:100%;justify-content:flex-start;font-size:16px;padding:14px}
+.iphone output{width:88%;bottom:78px}
+.iphone .study header{height:52px;gap:0;padding:4px 9px;justify-content:space-between}
+.iphone .study header b,.iphone [data-do=focus],.iphone #grip{display:none}
+.iphone .study header button{padding:8px 11px}
+.iphone .study header button.primary{font-size:12px;gap:5px}
+.iphone .workspace{display:block;height:calc(100dvh - 52px);overflow:auto}
+.iphone .workspace .outline{width:100%;max-height:55dvh;padding:12px 18px;overflow:auto}
+.iphone .lesson{padding:12px 16px 2px}
+.iphone .lesson h2{font-size:18px}
+.iphone .lesson .row{gap:6px;margin-bottom:8px}
+.iphone .lesson button{font-size:13px;gap:5px;padding:7px}
+.iphone .lesson select{max-width:45%}
+.iphone .side{max-width:100%;width:100%!important;padding:10px 14px}
+.iphone .side .tabs{justify-content:space-around}
+.iphone .cues,.iphone .companion .cues{max-height:57dvh}
+.iphone .cues>div{font-size:16px}
+.iphone iframe{height:65dvh}
+.iphone .welcome{padding:10vh 24px 24px}
+.iphone .welcome strong{color:var(--accent);font-size:19px}
+.iphone .welcome h1{font:600 38px/1.1 Georgia;margin:42px 0 20px}
+.iphone .welcome button{width:100%;margin:14px 0 23px}
+.iphone .welcome p{font-size:16px}
+@media(orientation:landscape){.iphone .workspace{display:flex}.iphone .workspace .outline{position:absolute;z-index:4;max-height:80dvh}.iphone .workspace .side{width:48%!important}.iphone .lesson{padding:10px}.iphone .study .workspace iframe{height:52dvh}.iphone .hero>div{max-width:54%}.iphone .hero{padding-bottom:20px}.iphone .hero .art{width:48%}}
+
+.iphone input[type=checkbox],.iphone input[type=radio]{min-height:auto;vertical-align:middle;width:18px;height:18px;margin-right:7px}.iphone .hero{padding-bottom:110px}.iphone .hero .art{max-width:68%}

@@ -237,7 +237,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
     if simulate {connect(docs.appendingPathComponent("Fixtures"),reply);return}
     var stale = false
     guard fm.fileExists(atPath:bookmark.path) else {reply(false,nil);return}
-    let url = try URL(resolvingBookmarkData:Data(contentsOf:bookmark),options:.withoutUI,relativeTo:nil,bookmarkDataIsStale:&stale)
+    let url = try URL(resolvingBookmarkData:Data(contentsOf:bookmark),options:[],relativeTo:nil,bookmarkDataIsStale:&stale)
     connect(url,reply)
     return
    case "load":
