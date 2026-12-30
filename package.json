@@ -29,5 +29,10 @@
     "playwright": "^1.66.1",
     "prettier": "^3.10.3"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@noble/hashes": "^2.5.1",
+    "esbuild": "^0.28.2",
+    "path-browserify": "^1.0.1"
+  }
 }
