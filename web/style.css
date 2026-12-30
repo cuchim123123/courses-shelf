@@ -1,3 +1,4 @@
+.pdf .paper{max-height:60vh;overflow:auto;background:#49554e}.pdf canvas{display:block;margin:auto}dialog:has(#pdfViewer){width:min(94vw,1100px)}.cues button{flex:none;white-space:nowrap}.search-page>button,.search-page #hits button{display:flex;width:100%;justify-content:flex-start;border-bottom:1px solid var(--line);padding:12px 8px}.search-page h2{margin-top:22px}.row #cueFind{min-width:0;flex:1}.row #filter{max-width:32%}
 *{box-sizing:border-box} :root{--bg:#f7f8f5;--panel:#fff;--fg:#192d29;--muted:#586d66;--line:#dfe6e1;--accent:#176854;--tint:#deeee7;--hero:#e0ede2;color-scheme:light}
 :root[data-theme=Dark]{--bg:#111b1a;--panel:#192624;--fg:#ebf4ee;--muted:#adc2ba;--line:#324441;--accent:#8cd9b9;--tint:#28463d;--hero:#203f36;color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",sans-serif}

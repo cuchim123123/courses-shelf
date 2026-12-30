@@ -24,7 +24,7 @@ w.on('message',r=>{data=r;lookup=new Map(Object.values(r.files).filter(f=>video.
 w.on('error',e=>{console.error(e);error='Indexing failed. Check the library and retry.';scanning=false})
 }
 refresh()
-const vendor={
+const vendor={'pdf.mjs':'pdfjs-dist/build/pdf.min.mjs','pdf.worker.mjs':'pdfjs-dist/build/pdf.worker.min.mjs',
 'icons.js':'lucide/dist/umd/lucide.min.js','purify.js':'dompurify/dist/purify.min.js','markdown.js':'marked/lib/marked.umd.js','code.js':'@highlightjs/cdn-assets/highlight.min.js','code.css':'@highlightjs/cdn-assets/styles/github-dark.min.css','math.js':'katex/dist/katex.min.js','math.css':'katex/dist/katex.min.css'}
 const token=randomBytes(24).toString('hex')
 function sendFile(req,res,file,type){
@@ -77,23 +77,30 @@ if(q?.length>=2)for(let c of data.courses)for(let l of c.lessons)for(let s of l.
 return json(hits)}
 if(p.startsWith('file/')){
 let f=data.files[p.slice(5)],file=safe(root,f.path)
+if(u.searchParams.has('download')){
+res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(f.name))
+return sendFile(req,res,file,'application/octet-stream')}
 if(f.reading)return json(f.reading)
 if(f.cues)return json(f.cues)
 if(!video.test(f.ext)&&!image.test(f.ext)&&f.ext!=='pdf'){
 if(/^(docx?|pptx?|xlsx?|zip|7z|gz|rar)$/.test(f.ext))res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(f.name))
 else return sendFile(req,res,file,'text/plain; charset=utf-8')}
 return sendFile(req,res,file,mime.lookup(file)||'application/octet-stream')}
-let v=vendor[p]||(/^fonts\/KaTeX_[\w-]+\.woff2?$/.test(p)?'katex/dist/'+p:null)
+let v=(Object.hasOwn(vendor,p)&&vendor[p])||(/^fonts\/KaTeX_[\w-]+\.woff2?$/.test(p)?'katex/dist/'+p:null)
 if(v||['','app.js','style.css'].includes(p))return sendFile(req,res,v?'node_modules/'+v:'web/'+(p||'index.html'),mime.lookup(p||'index.html')||'application/octet-stream')
 res.writeHead(404);res.end()
 }catch(e){if(!res.headersSent){res.statusCode=400;json({error:e.message.includes('PotPlayer')?e.message:'Resource unavailable. Check the download or rescan.'})}else res.destroy()}
 })
 function shutdown(){stop?.();server.close();db.close();setTimeout(()=>process.exit(),250)}
 process.on('SIGINT',shutdown)
-server.listen(0,'127.0.0.1',()=>{
+server.on('error',e=>{if(e.code==='EADDRINUSE'&&!process.env.COURSESHELF_TEST){
+try{let existing=fs.readFileSync(path.join(dir,'session'),'utf8')
+if(/^http:\/\/127\.0\.0\.1:47631\/[a-f0-9]{48}$/.test(existing))spawn('rundll32.exe',['url.dll,FileProtocolHandler',existing],{windowsHide:true,stdio:'ignore'}).unref()}catch{}
+process.exit()}throw e})
+server.listen(process.env.COURSESHELF_TEST?0:47631,'127.0.0.1',()=>{
 host='127.0.0.1:'+server.address().port
 let url='http://'+host+'/'+token
-console.log(url)
+fs.writeFileSync(path.join(dir,'session'),url);console.log(url)
 if(!process.env.COURSESHELF_TEST)spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{windowsHide:true,stdio:'ignore'}).unref()
 detected=detect()
 stop=monitor(({state,time,duration,file})=>{let id=lookup.get(file?.toLowerCase());native=id?{id,time,duration,state}:{state:state==='closed'?'closed':'unlinked'}})

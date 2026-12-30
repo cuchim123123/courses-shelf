@@ -20,13 +20,17 @@ public class MonitorWindow:NativeWindow{
  }
  base.WndProc(ref m);}
  long Ask(int code,IntPtr arg){IntPtr r;SendMessageTimeout(target,1024,(IntPtr)code,arg,2,350,out r);return r.ToInt64();}
- public string Poll(){
+ public string Poll(string command){
  target=FindWindow("PotPlayer64",null);if(target==IntPtr.Zero)target=FindWindow("PotPlayer",null);
  if(target==IntPtr.Zero)return "closed";
  file=""; Ask(0x6020,Handle);Application.DoEvents();
- return Ask(0x5006,IntPtr.Zero)+"|"+Ask(0x5004,IntPtr.Zero)+"|"+Ask(0x5002,IntPtr.Zero)+"|"+file;
+ if(command.StartsWith("seek|")){
+ string[] parts=command.Split('|'); int ms;
+ if(parts.Length==3 && Int32.TryParse(parts[1],out ms) && ms>=0 && ms<Ask(0x5002,IntPtr.Zero) && String.Equals(parts[2],file,StringComparison.OrdinalIgnoreCase)) Ask(0x5005,(IntPtr)ms);
+}
+return Ask(0x5006,IntPtr.Zero)+"|"+Ask(0x5004,IntPtr.Zero)+"|"+Ask(0x5002,IntPtr.Zero)+"|"+file;
  }
 }
 "@
 $monitor=New-Object MonitorWindow
-while($null -ne ($line=[Console]::ReadLine())){[Console]::WriteLine($monitor.Poll())}
+while($null -ne ($line=[Console]::ReadLine())){[Console]::WriteLine($monitor.Poll($line))}

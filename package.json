@@ -28,6 +28,7 @@
     "lucide": "^1.97.0",
     "marked": "^18.4.5",
     "mime-types": "^3.0.2",
+    "pdfjs-dist": "^6.5.438",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3"
   }

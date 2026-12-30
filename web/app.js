@@ -26,11 +26,12 @@ function theme(){document.documentElement.dataset.theme=p.theme||'Light'}
 function render(){
 theme()
 if(page==='Study')return study()
+if(media){media.pause();media.removeAttribute('src');media.load();media=null}
 current=null
 app.innerHTML=`<aside><div class="brand">${icon('library-big')} CourseShelf</div><nav>${pages.map(([n,i])=>btn('page:'+n,n,i,page===n?'selected':'')).join('')}</nav><div class="bottom">${btn('refresh','Rescan library','refresh-cw')+btn('page:Settings','Settings','settings',page==='Settings'?'selected':'')+btn('quit','Exit CourseShelf','log-out')}</div></aside>
 <main><header><label class="search">${icon('search')}<input id="global" placeholder="Search courses, notes and transcripts" value="${esc(page==='Search'?query:'')}"><kbd>/</kbd></label>${btn('theme','',p.theme==='Dark'?'sun':'moon','','Switch theme')}<span class="online">● &nbsp; Local library</span></header>
 <section><div class="row"><h1>${page==='Home'?'Study overview':esc(page)}</h1>${page==='Home'?`<span>${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</span>`:''}</div><div id="body"></div></section></main>`
-$('#body').innerHTML=({Home:home,Library:library,Roadmaps:roadmaps,Notes:()=>notes(false),Bookmarks:()=>notes(true),Activity:activity,Settings:settings,Search:search})[page]()
+$('#body').className=page.toLowerCase()+'-page';$('#body').innerHTML=({Home:home,Library:library,Roadmaps:roadmaps,Notes:()=>notes(false),Bookmarks:()=>notes(true),Activity:activity,Settings:settings,Search:search})[page]()
 icons();window.scrollTo(0,0)
 if(page==='Library')cards()
 if(page==='Search')searchHits()
@@ -50,7 +51,7 @@ return `<div class="hero">${art()}<div><small>${l?'Continue learning':'Start lea
 ${numbers()}${state.paths.length?pathCard(state.paths[0],true):''}<div class="row"><h2>${recentList.filter(recent).length?'Recently studied':'From your library'}</h2>${btn('page:Library','All '+courses.length+' courses','arrow-right')}</div><div class="grid">${recentList.slice(0,3).map(card).join('')}</div>`}
 function numbers(){let days=state.activity,week=Array.from({length:7},(_,i)=>days[date(i)]||0),streak=0
 while(days[date(streak+(days[date()]?0:1))])streak++
-return `<div class="numbers">${[['clock-3',minutes(week[0]),'Today'],['calendar-days',minutes(week.reduce((a,b)=>a+b)),'Last 7 days'],['circle-check',lessons.filter(done).length,'Lessons done'],['flame',streak+' days','Current streak']].map(([i,v,k])=>`<div>${icon(i)}<div><strong>${v}</strong><span>${k}</span></div></div>`).join('')}</div>`}
+return `<div class="numbers">${[['clock-3',minutes(week[0]),'Today'],['calendar-days',minutes(week.reduce((a,b)=>a+b)),'Last 7 days'],['circle-check',lessons.filter(done).length,'Lessons done'],['flame',streak+(streak===1?' day':' days'),'Current streak']].map(([i,v,k])=>`<div>${icon(i)}<div><strong>${v}</strong><span>${k}</span></div></div>`).join('')}</div>`}
 function activity(){return numbers()+`<h2>Study history</h2><p>${courses.filter(c=>pct(c.lessons)===100).length} courses completed · ${lessons.filter(done).length} of ${lessons.length} lessons</p><div class="panel">${Object.keys(state.activity).sort().reverse().map(d=>`<div class="row">${d} <b>${minutes(state.activity[d])}</b></div>${bar(Math.min(100,state.activity[d]/36))}`).join('')||'Active study time will appear here.'}</div>`}
 function library(){let filters=['All courses','Favorites','Pinned','Not started','In progress','Completed','Archived',...new Set(courses.flatMap(c=>[c.group,...(flag(c).collections||[])]).filter(Boolean))]
 return `<div class="row wrap"><input id="find" placeholder="Filter courses" value="${esc(query)}"><select id="filter">${opts(filters,filter)}</select><select id="sort">${opts(['Library order','Title','Recent','Progress'],sort)}</select>${btn('view','',p.list?'grid-2x2':'list','','Change layout')}</div><div id="cards"></div>`}
@@ -60,11 +61,13 @@ function curriculum(c){return Object.entries(Object.groupBy(c.lessons,l=>l.modul
 function outline(c){modal(c.name,`<p>${esc(c.group)} ${esc(c.description)}</p>${bar(pct(c.lessons))}<p>${c.lessons.filter(done).length} / ${c.lessons.length} complete</p>${btn('open:'+(c.lessons.find(l=>!done(l))||c.lessons[0]).id,'Continue','play','primary')}${btn('organize:'+c.id,'Organize','folder')}<div class="outline">${curriculum(c)}</div>`)}
 let tracks=[],second=[],activeCue=-1,media,mode,chosen,openedAt=0
 function openLesson(l,time){
+if(media&&current&&media.currentTime>0){prog(current).time=media.currentTime;save()}
 if(!l)return toast('This lesson is no longer indexed')
 dialog.close();current=l;course=parent(l.course);page='Study';mode=p.player||'PotPlayer';chosen=l.subs.find(s=>s.lang===p.lang)||l.subs[0];seekAfter=time
 state.progress[l.id]={...prog(l),at:Date.now()};save();render()
 }
 async function study(){
+if(media){media.pause();media.removeAttribute('src');media.load()}
 let l=current,isVideo=l.kind==='Video',pot=isVideo&&mode==='PotPlayer'
 media=null;tracks=[];second=[];activeCue=-1;lastTime=0;lastInput=0;openedAt=Date.now()
 app.innerHTML=`<div class="study ${p.focus?'focus':''} ${p.collapse?'collapsed':''} ${pot?'companion':''}">
@@ -78,7 +81,7 @@ ${isVideo?`<div class="row wrap">${btn('player',pot?'Use browser':'Use PotPlayer
 <div class="side" style="width:${+p.side||355}px"><div id="grip"></div><div class="row tabs">${['Transcript','Notes','Files'].map(t=>btn('tab:'+t,t)).join('')}</div><div id="panel"></div></div></div></div>`
 icons();$('.outline .selected')?.scrollIntoView({block:'nearest'})
 $('#grip').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);e.target.onpointermove=x=>{p.side=Math.min(innerWidth*.55,Math.max(275,innerWidth-x.clientX));$('.side').style.width=p.side+'px'};e.target.onpointerup=()=>{e.target.onpointermove=null;save()}}
-if(!isVideo)tab='Notes'
+if(!isVideo)tab='Notes';else if(tab==='Files'||tab==='Notes')tab='Transcript'
 if(pot)tab='Transcript'
 panel()
 if(isVideo&&!pot){
@@ -101,9 +104,31 @@ let s=chosen,rows=await api('file/'+s.id);if(current!==l||s!==chosen)return
 tracks=rows;activeCue=-1
 if(media){let t=media.addTextTrack('subtitles',s.lang);t.mode=p.captions===false?'hidden':'showing';for(let x of rows)t.addCue(new VTTCue(x.a,x.b,x.v))}
 panel()}
+async function pdf(f,el){
+el.innerHTML='<p>Opening PDF…</p>'
+let lib=await import('/pdf.mjs')
+lib.GlobalWorkerOptions.workerSrc='/pdf.worker.mjs'
+let loading=lib.getDocument({url:'/file/'+f.id,isEvalSupported:false,enableXfa:false,useSystemFonts:true})
+let doc
+try{doc=await loading.promise}catch{el.textContent='Cannot load this PDF. Save a copy from Files to open it locally.';return}
+let l=current,pos=prog(l).pages??={},num=Math.max(1,Math.min(doc.numPages,+pos[f.id]||1)),zoom=1
+el.innerHTML='<div class="pdf"><div class="row"><button aria-label="Previous page">‹</button><strong></strong><button aria-label="Next page">›</button><button>−</button><button>+</button></div><div class="paper"></div></div>'
+let box=el.querySelector('.paper'),sequence=0
+async function show(){
+let serial=++sequence
+el.querySelector('strong').textContent=num+' / '+doc.numPages
+pos[f.id]=num;save()
+let page=await doc.getPage(num),canvas=document.createElement('canvas'),scale=Math.min(3,2*zoom*box.clientWidth/page.getViewport({scale:1}).width),viewport=page.getViewport({scale})
+canvas.width=viewport.width;canvas.height=viewport.height;canvas.style.width=zoom*100+'%'
+await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+if(serial===sequence){box.replaceChildren(canvas);box.scrollTop=0}}
+el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(i<2)num=Math.max(1,Math.min(doc.numPages,num+(i?1:-1)));else zoom=Math.max(.5,Math.min(3,zoom+(i===2?-.25:.25)));lastInput=Date.now();show()})
+box.onwheel=()=>lastInput=Date.now()
+await show()
+}
 async function reading(l){
 let el=$('#content'),f=l.file,url='/file/'+f.id
-if(l.kind==='PDF'){el.innerHTML=`<iframe title="PDF" src="${url}"></iframe>`;return}
+if(l.kind==='PDF')return pdf(f,el)
 if(l.kind==='Image'){el.innerHTML=`<div class="picture"><img src="${url}" alt="Diagram"></div>`;return}
 if(/^(zip|rar|gz|7z|docx?|pptx?|xlsx?)$/.test(f.ext)){el.innerHTML=`<a href="${url}" download>Save ${esc(f.name)} to open locally</a>`;return}
 let html
@@ -131,7 +156,7 @@ function panel(){
 if(!current)return
 let l=current
 $$('.tabs button').forEach(b=>b.classList.toggle('selected',b.textContent===tab))
-$('#panel').innerHTML=tab==='Notes'?btn('newnote','Lesson note','plus')+btn('coursenote','Course note','plus')+noteList(state.notes.filter(n=>n.lesson===l.id||(!n.lesson&&n.course===course.id))):tab==='Files'?[l.file,...l.extras,...l.subs].map(f=>`<p><a href="/file/${f.id}?download=1" download="${esc(f.name)}">${esc(f.name)}</a></p>`).join(''):mode==='PotPlayer'&&l.kind==='Video'?'Your transcript is beside these tools. Add a note or bookmark at the live position.':transcript()
+$('#panel').innerHTML=tab==='Notes'?btn('newnote','Lesson note','plus')+btn('coursenote','Course note','plus')+noteList(state.notes.filter(n=>n.lesson===l.id||(!n.lesson&&n.course===course.id))):tab==='Files'?[l.file,...l.extras,...l.subs].map(f=>`<p>${f.ext==='pdf'?btn('pdf:'+f.id,'Read PDF','file-text'):''}<a href="/file/${f.id}?download=1" download="${esc(f.name)}">${esc(f.name)}</a></p>`).join(''):mode==='PotPlayer'&&l.kind==='Video'?'Your transcript is beside these tools. Add a note or bookmark at the live position.':transcript()
 $('#companion').innerHTML=mode==='PotPlayer'&&l.kind==='Video'?transcript():''
 icons();highlight(position(),true)}
 function transcript(){return tracks.length?`<div class="row"><input id="cueFind" placeholder="Find in transcript">${btn('follow','',follow?'locate-fixed':'locate','','Follow speech')}${btn('selection','','text-select','','Note selected text')}</div>${current.subs.length>1?`<select id="second">${opts(['Second language',...current.subs.map(s=>s.lang)],p.second)}</select>`:''}<div class="cues">${tracks.map((r,i)=>`<div data-index="${i}">${btn('seek:'+r.a,clock(r.a))}<span>${esc(r.v)}<br>${esc(second.find(x=>x.a<=r.a&&x.b>r.a)?.v)}</span></div>`).join('')}</div>`:'<p>No timed text available for this lesson.</p>'}
@@ -177,6 +202,7 @@ if(e.target.matches('.picture img'))e.target.classList.toggle('zoom')
 let b=e.target.closest('[data-do]');if(!b)return
 let [a,id,j]=b.dataset.do.split(':'),c=parent(id),r=state.paths.find(x=>x.id===id),n=state.notes.find(x=>x.id===id),f=c?(state.flags[id]??={}):null
 switch(a){
+case 'pdf':{let f=[current.file,...current.extras].find(f=>f.id===id);modal(f.name,'<div id="pdfViewer"></div>');return pdf(f,$('#pdfViewer'))}
 case 'close':return dialog.close()
 case 'page':page=id;query='';break
 case 'theme':p.theme=p.theme==='Dark'?'Light':'Dark';theme();save();return render()
