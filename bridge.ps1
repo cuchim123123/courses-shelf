@@ -19,7 +19,7 @@ public class MonitorWindow:NativeWindow{
  m.Result=(IntPtr)1;return;
  }
  base.WndProc(ref m);}
- long Ask(int code,IntPtr arg){IntPtr r;SendMessageTimeout(target,1024+code,IntPtr.Zero,arg,2,350,out r);return r.ToInt64();}
+ long Ask(int code,IntPtr arg){IntPtr r;SendMessageTimeout(target,1024,(IntPtr)code,arg,2,350,out r);return r.ToInt64();}
  public string Poll(){
  target=FindWindow("PotPlayer64",null);if(target==IntPtr.Zero)target=FindWindow("PotPlayer",null);
  if(target==IntPtr.Zero)return "closed";
