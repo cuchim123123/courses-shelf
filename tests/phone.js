@@ -86,6 +86,72 @@ try {
       true,
     );
   }
+  const click = (a) =>
+    p
+      .locator('[data-do="' + a + '"]:visible')
+      .first()
+      .click({ timeout: 3000 });
+  await click("page:Home");
+  await p.locator('.hero [data-do^="course:"]').click();
+  await p.locator("dialog summary").first().click();
+  await p.locator("dialog .lesson-link").first().click({ timeout: 3000 });
+  await p.waitForSelector(".cues", { timeout: 3000 });
+  for (const [width, height] of [
+    [390, 520],
+    [320, 340],
+    [360, 365],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await shot("video" + width);
+    assert.ok(
+      await p.evaluate(() =>
+        [
+          document.body,
+          ...document.querySelectorAll(
+            ".study header,.lesson,.side,.workspace,.cue-tools",
+          ),
+        ].every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+    );
+    assert.ok(await p.locator(".cues").evaluate((el) => el.clientHeight >= 60));
+  }
+  await click("cc");
+  assert.equal(
+    await p.locator('[data-do="cc"]').getAttribute("title"),
+    "Show captions",
+  );
+  await p.locator("#cueFind").fill("absent");
+  assert.equal(await p.locator(".cue-count").textContent(), "No matches");
+  await click("collapse");
+  await shot("curriculum");
+  assert.equal(await p.locator("dialog .lesson-link.selected").count(), 1);
+  await click("close");
+  assert.equal(await p.locator("#cueFind").inputValue(), "absent");
+  await click("tab:Notes");
+  await click("tab:Transcript");
+  assert.equal(await p.locator("#cueFind").inputValue(), "absent");
+  await p.locator(".cues").dispatchEvent("touchmove");
+  await click("follow");
+  assert.equal(await p.locator("#cueFind").inputValue(), "");
+  await p.evaluate(() =>
+    window.playback({
+      ...window.phone.status,
+      kind: "ended",
+      state: "1",
+      time: 80,
+    }),
+  );
+  assert.equal(await p.locator(".up-next").textContent(), "Up next · doc");
+  await p.locator(".up-next").click();
+  await p.waitForSelector("iframe", { timeout: 3000 });
+  await click("back");
+  assert.equal(await p.locator(".hero").count(), 1);
+  await p.setViewportSize({ width: 390, height: 760 });
+  await click("theme");
+  await click("page:Library");
+  await shot("library");
+  await p.locator("#find").fill("Examples");
+  assert.equal(await p.locator("#cards .info").count(), 1);
   console.log(
     "Bundled mobile UI passed synthetic bridge, reading, profile and phone navigation checks",
   );

@@ -219,26 +219,28 @@ function card(c) {
         (done(l) ? 0 : Math.max(0, (l.duration || 0) - (prog(l).time || 0))),
       0,
     );
-  return `<article class="card">${cover(c)}<div class="info"><small>${esc(c.group || c.provider || "Course")}</small><h3><button data-do="course:${c.id}">${esc(c.name)}</button></h3><span>${c.lessons.length} lessons ${s ? " · " + minutes(s) + " video left" : ""}</span>${bar(n)}<div class="row"><small>${n === 100 ? `<span class="course-done">${icon("circle-check")} Completed</span>` : recent(c) || n ? "In progress" : "Not started"}</small><b>${n}%</b></div></div><div class="tools">${btn("fav:" + c.id, "", "star", f.fav ? "starred" : "", "Favorite") + btn("organize:" + c.id, "", "ellipsis", "", "Organize course")}</div></article>`;
+  return `<article class="card">${cover(c)}<div class="info"><small>${esc(c.group || c.provider || "Course")}</small><h3><button data-do="course:${c.id}">${esc(c.name)}</button></h3><span>${c.lessons.length} ${c.lessons.length === 1 ? "lesson" : "lessons"} ${s ? " · " + minutes(s) + " video left" : ""}</span>${bar(n)}<div class="row"><small>${n === 100 ? `<span class="course-done">${icon("circle-check")} Completed</span>` : recent(c) || n ? "In progress" : "Not started"}</small><b>${n}%</b></div></div><div class="tools">${btn("fav:" + c.id, "", "star", f.fav ? "starred" : "", "Favorite") + btn("organize:" + c.id, "", "ellipsis", "", "Organize course")}</div></article>`;
 }
 function home() {
   let recentList = courses
       .filter((c) => !flag(c).archive)
       .sort((a, b) => recent(b) - recent(a)),
-    l = recentList
-      .flatMap((c) => c.lessons)
-      .filter((l) => prog(l).at)
-      .sort((a, b) => prog(b).at - prog(a).at)[0];
-  let c = l
-    ? parent(l.course)
-    : recentList.find((c) => flag(c).pin) || recentList[0];
+    studied = recentList.filter(recent);
+  const c =
+    studied.find((c) => c.lessons.some((l) => !done(l))) ||
+    studied[0] ||
+    recentList.find((c) => flag(c).pin) ||
+    recentList[0];
   if (!c)
     return "<p>No active courses. Check the Library archive or rescan.</p>";
+  const l = c.lessons
+    .filter((x) => prog(x).at)
+    .sort((x, y) => prog(y).at - prog(x).at)[0];
   const finished = c.lessons.every(done);
   let next =
     l && !done(l) ? l : c.lessons.find((x) => !done(x)) || c.lessons[0];
-  return `<div class="hero">${art()}<div><small>${finished ? "Course completed" : l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><p>${esc(next.name)} ${prog(next).time ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, finished ? "Review course" : l && l !== next ? "Next lesson" : l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
-${numbers()}${state.paths.length ? pathCard(state.paths[0], true) : ""}<div class="row"><h2>${recentList.filter(recent).length ? "Recently studied" : "From your library"}</h2>${btn("page:Library", "All " + courses.length + " courses", "arrow-right")}</div><div class="grid">${recentList.slice(0, 3).map(card).join("")}</div>`;
+  return `<div class="hero">${art()}<div><small>${finished ? "Course completed" : l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><div class="resume-progress">Lesson ${c.lessons.indexOf(next) + 1} of ${c.lessons.length} · ${pct(c.lessons)}% complete${bar(pct(c.lessons))}</div><p>${esc(next.name)} ${!done(next) && prog(next).time ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, finished ? "Review course" : l && l !== next ? "Next lesson" : l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
+${numbers()}${state.paths.length ? pathCard(state.paths[0], true) : ""}<div class="row"><h2>${studied.length ? "Recently studied" : "From your library"}</h2>${btn("page:Library", courses.length === 1 ? "Library" : "All " + courses.length + " courses", "arrow-right")}</div><div class="grid">${(studied.length ? studied : recentList).slice(0, 3).map(card).join("")}</div>`;
 }
 function numbers() {
   let days = state.activity,
@@ -325,7 +327,7 @@ function cards() {
         0,
     );
   $("#cards").innerHTML =
-    `<p>${cs.length} courses</p><div class="grid ${p.list ? "list" : ""}">${cs.map(card).join("") || "No matching courses."}</div>`;
+    `<p>${cs.length} ${cs.length === 1 ? "course" : "courses"}</p><div class="grid ${p.list ? "list" : ""}">${cs.map(card).join("") || "No matching courses."}</div>`;
   icons();
 }
 function moduleProgress(count, total) {
@@ -371,6 +373,11 @@ let tracks = [],
   mode,
   chosen,
   openedAt = 0;
+let originPage = "Library",
+  originQuery = "",
+  originY = 0,
+  cueQuery = "",
+  cueScroll = 0;
 function openLesson(l, time) {
   if (media && current && media.currentTime > 0) {
     prog(current).time = media.currentTime;
@@ -378,6 +385,14 @@ function openLesson(l, time) {
   }
   if (!l) return toast("This lesson is no longer indexed");
   dialog.close();
+  if (page !== "Study") {
+    originPage = page;
+    originQuery = query;
+    originY = scrollY;
+  }
+  cueQuery = "";
+  cueScroll = 0;
+  follow = true;
   current = l;
   deferredLesson = null;
   course = parent(l.course);
@@ -405,35 +420,35 @@ async function study() {
   lastTime = 0;
   lastInput = 0;
   openedAt = Date.now();
-  app.innerHTML = `<div class="study ${!phone && p.focus ? "focus" : ""} ${phone || p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
-<header>${btn("back", "", "arrow-left", "", "Library") + btn("collapse", "", "panel-left", "", "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + completionButton(l)}</header>
+  app.innerHTML = `<div class="study ${isVideo ? "video-study" : "reading-study"} ${!phone && p.focus ? "focus" : ""} ${phone || p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
+<header>${btn("back", "", "arrow-left", "", phone ? "Back to " + originPage : "Library") + btn("collapse", "", phone ? "list" : "panel-left", "", phone ? "Curriculum" : "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + completionButton(l)}</header>
 <div class="workspace"><div class="outline">${courseProgress(course)}${curriculum(course)}</div>
-<div class="lesson"><small>${esc(l.module)} / ${esc(l.kind)}</small><h2>${esc(l.name)}</h2>
+<div class="lesson"><small>${phone ? "Lesson " + (course.lessons.indexOf(l) + 1) + " of " + course.lessons.length + " · " : ""}${esc(l.module)}${phone ? "" : " / " + esc(l.kind)}</small><h2>${esc(l.name)}</h2>
 ${
   isVideo
     ? `<div class="row wrap">${btn("player", pot ? "Use browser" : "Use PotPlayer", "monitor-play")}${
         pot
           ? `<select id="scope">${opts(["Lesson", "Module", "Course"])}</select>`
-          : `<select id="speed">${opts(
+          : `<select id="speed" aria-label="Playback speed">${opts(
               ["0.5", "0.75", "1", "1.25", "1.5", "1.75", "2", "2.5"].map(
                 (x) => x + "×",
               ),
               (p.speed || 1) + "×",
             )}</select>`
       }${
-        l.subs.length
-          ? `<select id="language">${opts(
+        l.subs.length > (phone ? 1 : 0)
+          ? `<select id="language" aria-label="Caption language">${opts(
               l.subs.map((s) => s.lang),
               chosen.lang,
             )}</select>`
           : ""
-      }</div>`
+      }${phone ? (chosen ? captionButton() : "") + btn("bookmark", "", "bookmark", "", "Bookmark") + btn("newnote", "", "pen-line", "", "Add note") : ""}</div>`
     : `<div class="row">${btn("smaller", "A−") + btn("larger", "A+") + btn("width", "Reading width", "move-horizontal")}</div>`
 }
 <div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for playback in PotPlayer</p>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
-<div class="row wrap">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
+<div class="row wrap lesson-actions">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
 <div id="companion"></div></div>
-<div class="side" style="width:${+p.side || 355}px"><div id="grip"></div><div class="row tabs">${["Transcript", "Notes", "Files"].map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
+<div class="side" style="width:${+p.side || 355}px"><div id="grip"></div><div class="row tabs">${(phone && (!isVideo || !chosen) ? ["Notes", "Files"] : ["Transcript", "Notes", "Files"]).map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
   icons();
   $(".outline .selected")?.scrollIntoView({ block: "nearest" });
   $("#grip").onpointerdown = (e) => {
@@ -450,9 +465,14 @@ ${
       save();
     };
   };
-  if (!isVideo) tab = "Notes";
+  if (!isVideo || (phone && !chosen)) tab = "Notes";
   else tab = "Transcript";
   if (pot) tab = "Notes";
+  if (phone) {
+    $(".study [data-do=prev]").disabled = !neighbor(-1);
+    $(".study [data-do=next]").disabled = !neighbor(1);
+    window.scrollTo(0, 0);
+  }
   panel();
   if (phone) {
     if (!isVideo) await phone.call("stop");
@@ -518,6 +538,20 @@ ${
     seekAfter = undefined;
     launch(t);
   }
+}
+function captionButton() {
+  return btn(
+    "cc",
+    "",
+    "captions",
+    p.captions === false ? "" : "selected",
+    p.captions === false ? "Show captions" : "Hide captions",
+  );
+}
+function refreshCaptions() {
+  return phone.call("captions", {
+    captions: p.captions === false ? [] : tracks,
+  });
 }
 async function captions(l) {
   let s = chosen,
@@ -723,6 +757,7 @@ function panel() {
   $$(".tabs button").forEach((b) =>
     b.classList.toggle("selected", b.textContent === tab),
   );
+  if ($(".cues") && !follow) cueScroll = $(".cues").scrollTop;
   $("#panel").innerHTML =
     tab === "Notes"
       ? btn("newnote", "Lesson note", "plus") +
@@ -746,11 +781,58 @@ function panel() {
     mode === "PotPlayer" && l.kind === "Video" ? transcript() : "";
   icons();
   highlightNotes();
+  const cues = $(".cues");
+  if (cues) {
+    $("#cueFind").value = cueQuery;
+    filterCues();
+    if (!follow) cues.scrollTop = cueScroll;
+    const pause = () => {
+      if (follow) setFollow(false);
+    };
+    for (const event of ["wheel", "touchmove"])
+      cues.addEventListener(event, pause, { passive: true });
+    cues.onpointerdown = (e) => {
+      if (e.pointerType === "mouse" && e.target === cues) pause();
+    };
+  }
   highlight(position(), true);
+}
+function filterCues() {
+  const term = cueQuery.trim().toLowerCase();
+  let count = 0;
+  for (const row of $$(".cues>div")) {
+    row.hidden = !!term && !row.textContent.toLowerCase().includes(term);
+    if (!row.hidden) count++;
+  }
+  $(".cue-count").textContent = term
+    ? count
+      ? count + (count === 1 ? " match" : " matches")
+      : "No matches"
+    : "";
+  $(".cues").scrollTop = 0;
+  if (!term) highlight(position(), true);
+}
+function followButton() {
+  return btn(
+    "follow",
+    follow ? "" : "Live",
+    follow ? "locate-fixed" : "locate",
+    follow ? "selected" : "primary",
+    follow ? "Pause following speech" : "Resume following speech",
+  );
+}
+function setFollow(enabled) {
+  follow = enabled;
+  $('[data-do="follow"]').outerHTML = followButton();
+  icons();
+  if (enabled) {
+    cueQuery = $("#cueFind").value = "";
+    filterCues();
+  }
 }
 function transcript() {
   return tracks.length
-    ? `<div class="row"><input id="cueFind" placeholder="Find in transcript">${btn("follow", "", follow ? "locate-fixed" : "locate", "", "Follow speech")}${btn("selection", "", "text-select", "", "Note selected text")}</div>${current.subs.length > 1 ? `<select id="second">${opts(["Second language", ...current.subs.map((s) => s.lang)], p.second)}</select>` : ""}<div class="cues">${tracks.map((r, i) => `<div data-index="${i}">${btn("seek:" + r.a, clock(r.a))}<span>${esc(r.v)}<br>${esc(second.find((x) => x.a <= r.a && x.b > r.a)?.v)}</span></div>`).join("")}</div>`
+    ? `<div class="row cue-tools"><input type="search" id="cueFind" aria-label="Find in transcript" placeholder="Find in transcript">${followButton()}${btn("selection", "", "text-select", "", "Note selected text")}</div><small role="status" class="cue-count"></small>${current.subs.length > 1 ? `<select id="second">${opts(["Second language", ...current.subs.map((s) => s.lang)], p.second)}</select>` : ""}<div class="cues">${tracks.map((r, i) => `<div data-index="${i}">${btn("seek:" + r.a, clock(r.a))}<span>${esc(r.v)}<br>${esc(second.find((x) => x.a <= r.a && x.b > r.a)?.v)}</span></div>`).join("")}</div>`
     : "<p>No timed text available for this lesson.</p>";
 }
 function highlight(t, force = false) {
@@ -852,7 +934,7 @@ function completionButton(l) {
   return `<button data-do="complete" class="completion ${finished ? "checked" : "primary"}" aria-pressed="${finished}" title="${finished ? "Mark incomplete" : "Mark complete"}">${icon(finished ? "circle-check" : "check")}${finished ? "Completed" : "Mark complete"}</button>`;
 }
 function completion() {
-  const outline = $(".workspace .outline");
+  const outline = $("dialog[open] .course-sheet") || $(".workspace .outline");
   if (!outline) return;
   const row = outline.querySelector('[data-do="open:' + current.id + '"]');
   const group = row.closest("details");
@@ -1078,6 +1160,10 @@ document.ondrop = (e) => {
   drag = null;
 };
 dialog.onclose = () => {
+  if (dialog.querySelector(".course-sheet")) {
+    dialog.replaceChildren();
+    return;
+  }
   if (current) panel();
   else if (["Notes", "Bookmarks"].includes(page)) render();
 };
@@ -1175,13 +1261,27 @@ document.onclick = async (e) => {
         ? openLesson(get(n.lesson), n.time)
         : parent(n.course) && outline(parent(n.course));
     case "back":
+      if (phone) {
+        page = originPage;
+        query = originQuery;
+        render();
+        window.scrollTo(0, originY);
+        return;
+      }
       page = "Library";
       query = "";
       break;
     case "collapse":
     case "focus":
       if (phone) {
-        $(".study").classList.toggle("collapsed");
+        modal(
+          course.name,
+          '<div class="outline course-sheet">' +
+            courseProgress(course) +
+            curriculum(course) +
+            "</div>",
+        );
+        dialog.querySelector(".selected")?.scrollIntoView({ block: "center" });
         return;
       }
       p[a] = !p[a];
@@ -1194,11 +1294,19 @@ document.onclick = async (e) => {
       return l ? openLesson(l) : toast("End of curriculum");
     }
     case "complete":
+      $(".up-next")?.remove();
       prog(current).done = !done(current);
       deferredLesson = done(current) ? null : current.id;
       completion();
       save();
       return;
+    case "cc":
+      if (!phone) return;
+      p.captions = p.captions === false;
+      b.outerHTML = captionButton();
+      icons();
+      save();
+      return refreshCaptions();
     case "player":
       mode = mode === "Browser" ? "PotPlayer" : "Browser";
       if (media) prog(current).time = media.currentTime;
@@ -1212,8 +1320,7 @@ document.onclick = async (e) => {
     case "forward":
       return seek(position() + (a === "rewind" ? -1 : 1) * (p.skip || 10));
     case "follow":
-      follow = !follow;
-      return panel();
+      return setFollow(!follow);
     case "tab":
       tab = id;
       return panel();
@@ -1337,9 +1444,10 @@ document.oninput = ({ target: t }) => {
     query = t.value;
     cards();
   }
-  if (t.id === "cueFind")
-    for (let el of $$(".cues>div"))
-      el.hidden = !el.textContent.toLowerCase().includes(t.value.toLowerCase());
+  if (t.id === "cueFind") {
+    cueQuery = t.value;
+    filterCues();
+  }
   if (t.id === "noteFind") {
     $("#notes").innerHTML = noteList(
       state.notes.filter(
@@ -1379,6 +1487,12 @@ document.onchange = async ({ target: t }) => {
       p.lang = t.value;
       chosen = current.subs.find((s) => s.lang === t.value);
       save();
+      if (phone) {
+        const lesson = current;
+        await captions(lesson);
+        if (current === lesson) await refreshCaptions();
+        return;
+      }
       return study();
     case "second":
       second = t.selectedIndex
@@ -1568,6 +1682,7 @@ if (phone) {
   window.playback = (event) => {
     if (!current || current.id !== event.id) return;
     native = phone.status = event;
+    if (event.state === "2" && event.kind !== "ended") $(".up-next")?.remove();
     if (event.kind === "failed")
       return toast(
         "Playback unavailable. Check the file is downloaded and compatible.",
@@ -1580,6 +1695,21 @@ if (phone) {
       if (p.autoplay && neighbor(1)?.kind === "Video") {
         phone.auto = true;
         openLesson(neighbor(1));
+      } else {
+        $(".up-next")?.remove();
+        const next = neighbor(1) || course.lessons.find((l) => !done(l));
+        if (next) {
+          $(".lesson").insertAdjacentHTML(
+            "beforeend",
+            btn(
+              "open:" + next.id,
+              "Up next · " + next.name,
+              "arrow-right",
+              "up-next",
+            ),
+          );
+          icons();
+        } else toast("Course completed");
       }
     }
   };

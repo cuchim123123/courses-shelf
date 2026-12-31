@@ -972,3 +972,33 @@ iframe {
   opacity: 0.75;
   cursor: progress;
 }
+
+.cue-tools {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cue-tools button {
+  flex-shrink: 0;
+}
+.cue-count:not(:empty) {
+  display: block;
+  padding: 3px 6px 8px;
+  color: var(--muted);
+}
+.cues span {
+  overflow-wrap: anywhere;
+}
+
+.resume-progress {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.resume-progress .bar {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  margin: 6px 0 10px;
+}
+.hero .resume-progress + p {
+  margin-top: 0;
+}

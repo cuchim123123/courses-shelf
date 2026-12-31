@@ -94,7 +94,7 @@
 }
 .iphone .hero {
   align-items: flex-start;
-  padding: 20px 18px 82px;
+  padding: 20px 18px 96px;
 }
 .iphone .hero > div {
   width: 100%;
@@ -217,12 +217,7 @@
   height: calc(100dvh - 52px);
   overflow: auto;
 }
-.iphone .workspace .outline {
-  width: 100%;
-  max-height: 55dvh;
-  padding: 12px 18px;
-  overflow: auto;
-}
+
 .iphone .lesson {
   padding: 12px 16px 2px;
 }
@@ -277,15 +272,11 @@
 .iphone .welcome p {
   font-size: 16px;
 }
-@media (orientation: landscape) {
+@media (min-width: 620px) and (orientation: landscape) {
   .iphone .workspace {
     display: flex;
   }
-  .iphone .workspace .outline {
-    position: absolute;
-    z-index: 4;
-    max-height: 80dvh;
-  }
+
   .iphone .workspace .side {
     width: 48% !important;
   }
@@ -314,9 +305,189 @@
   height: 18px;
   margin-right: 7px;
 }
-.iphone .hero {
-  padding-bottom: 110px;
-}
+
 .iphone .hero .art {
   max-width: 68%;
+}
+
+.iphone .study header button {
+  min-width: 44px;
+}
+.iphone .study header button:disabled {
+  opacity: 0.32;
+}
+.iphone .study header .completion {
+  font-size: 12px;
+  gap: 4px;
+  padding: 7px;
+}
+.iphone dialog:has(.course-sheet) {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px 18px 0 0;
+  padding: 0;
+}
+.iphone dialog:not([open]) {
+  display: none;
+}
+.iphone dialog:has(.course-sheet) > .row {
+  margin: 0;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.iphone dialog:has(.course-sheet) h2 {
+  font-size: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.iphone .course-sheet {
+  padding: 12px 16px;
+  overscroll-behavior: contain;
+}
+.iphone .video-study .lesson-actions {
+  display: none;
+}
+.iphone .video-study .workspace {
+  display: flex;
+  flex-direction: column;
+}
+.iphone .video-study .lesson {
+  flex: none;
+  padding: 6px 12px;
+}
+.iphone .video-study .lesson small,
+.iphone .video-study h2 {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.iphone .video-study h2 {
+  font-size: 17px;
+  margin: 1px 0 4px;
+}
+.iphone .video-study .lesson .row {
+  flex-wrap: nowrap;
+  margin: 0;
+  gap: 4px;
+}
+.iphone .video-study .lesson select {
+  padding: 5px;
+  max-width: 100px;
+}
+.iphone .video-study .lesson #language {
+  flex: 1;
+}
+.iphone .video-study .lesson button,
+.iphone .cue-tools button {
+  min-width: 44px;
+  justify-content: center;
+  padding: 7px;
+}
+.iphone .video-study .lesson [data-do="cc"] {
+  margin-left: auto;
+}
+.iphone .video-study .side {
+  flex: 1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 10px;
+  border: 0;
+}
+.iphone .tabs {
+  background: var(--bg);
+  border-radius: 12px;
+  margin-bottom: 6px;
+  flex-wrap: nowrap;
+}
+.iphone .tabs button {
+  flex: 1;
+  justify-content: center;
+}
+.iphone .tabs .selected {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 650;
+}
+.iphone .video-study #panel {
+  overflow: auto;
+}
+.iphone .video-study #panel:has(.cues) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.iphone .cue-tools {
+  margin-bottom: 4px;
+}
+.iphone .video-study .cues {
+  max-height: none;
+  flex: 1;
+  min-height: 65px;
+}
+.iphone .cues > div:not([hidden]) {
+  padding: 5px 6px;
+  align-items: baseline;
+}
+.iphone .cues .active {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.iphone .cues span {
+  -webkit-user-select: text;
+}
+.iphone .reading-study .side {
+  padding-bottom: 24px;
+}
+@media (max-height: 410px) {
+  .iphone .video-study .lesson small {
+    display: none;
+  }
+  .iphone .video-study h2 {
+    margin: 0 0 3px;
+    font-size: 15px;
+  }
+}
+
+.iphone .video-study .up-next {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: left;
+  width: 100%;
+  background: var(--tint);
+  color: var(--accent);
+  margin-top: 4px;
+  font-weight: 600;
+}
+.iphone .up-next svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.iphone .hero p,
+.iphone .hero h2 {
+  overflow-wrap: anywhere;
+}
+.iphone .hero p {
+  margin-bottom: 14px;
+}
+.iphone .hero button {
+  margin-top: 3px;
+}
+.iphone main:has(.library-page) header .search {
+  display: none;
+}
+.iphone main:has(.library-page) header {
+  position: absolute;
+  right: 0;
+  background: transparent;
+}
+.iphone .library-page #find {
+  background: var(--panel);
 }

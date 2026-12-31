@@ -168,6 +168,14 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
  override func viewDidLayoutSubviews(){
   super.viewDidLayoutSubviews()
   let box = view.safeAreaLayoutGuide.layoutFrame
+  if !active.isEmpty && box.width > box.height && box.width >= 620 {
+   let pane = max(320, min(420, floor(box.width * 0.46)))
+   if playerVC.view.superview === view {
+    playerVC.view.frame = CGRect(x:box.minX,y:box.minY,width:box.width-pane,height:box.height)
+   }
+   web.frame = CGRect(x:box.maxX-pane,y:box.minY,width:pane,height:box.height)
+   return
+  }
   let h = active.isEmpty ? 0 : min(box.width*9/16,box.height*0.43)
   if playerVC.view.superview === view {playerVC.view.frame = CGRect(x:box.minX,y:box.minY,width:box.width,height:h)}
   web.frame = CGRect(x:box.minX,y:box.minY+h,width:box.width,height:max(0,box.height-h))
@@ -276,6 +284,9 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
     guard ["mp4","m4v","mov","mp3","wav"].contains(url.pathExtension.lowercased()),let id = b["id"] as? String else {throw Failure.invalid}
     start(url,id,b)
    case "seek":seek(b["time"] as? Double ?? 0)
+   case "captions":
+    captions = b["captions"] as? [JSON] ?? []
+    snapshot()
    case "rate":
     let speed = Float(b["speed"] as? Double ?? 1)
     player?.defaultRate = speed
