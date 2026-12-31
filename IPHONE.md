@@ -6,7 +6,9 @@ The iPhone app runs on iOS 17 or newer. The Windows server and PotPlayer are nev
 
 1. Sign in to GitHub and open [CourseShelf iPhone builds](https://github.com/cuchim123123/courses-shelf/actions/workflows/iphone.yml). Choose a successful run on main. For a new build choose **Run workflow**, select main and a standard macOS runner, and run it. It may queue before a Mac is assigned.
 2. In the run summary, select **CourseShelf-iPhone** under Artifacts and extract the downloaded ZIP. The file inside is **CourseShelf.ipa**. It has an ad hoc build signature for replacement by your personal signing tool. Do not unzip the IPA. Download only from this repository. A build that fails in the simulator can still contain an unverified artifact. Prefer a green run.
-3. Optional command line download from a successful run with GitHub CLI, from the repository root.
+3. Optional Windows helper with GitHub CLI. Run `./Get-iPhoneBuild.ps1 -Build` from the repository to start a fresh build, wait for its tests and download the IPA under .local/builds. Use `./Get-iPhoneBuild.ps1 -RunId 52819293646` to download the verified iPhone build. Without arguments it downloads the latest successful main build. It checks the IPA structure and prints its SHA-256. Signing is separate.
+
+   Alternatively, download directly with GitHub CLI from the repository root.
 
 ```powershell
 $run = gh run list --workflow iphone.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
@@ -47,6 +49,8 @@ node ios/bundle.js
 node tests/phone.js
 node tests/parity.js
 npm run e2e
+npx playwright install webkit
+node tests/transfer.js
 ```
 
 The phone test uses Edge and a mock Files bridge. The optional parity test compares the browser scanner and Node against adjacent real courses in memory. Neither test proves native hardware playback. The shared app bundle is built locally from pinned packages. Swift supplies the file manifest to the shared scanner and serves selected files through an application-only message bridge. A main-frame check and a selected-library allowlist restrict resource access. No HTTP listener runs on iPhone.
