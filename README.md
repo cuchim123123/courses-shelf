@@ -1,12 +1,94 @@
 # CourseShelf
 
-For the standalone iPhone edition see [Build, installation and profile transfer](IPHONE.md).
+Study downloaded Coursera courses offline. The Windows web app and the standalone iPhone app each read your own course files.
 
-A private Windows study desk for dl_coursera downloads. CourseShelf reads the course folders next to this checkout. The only runtime services are a Node process bound to 127.0.0.1 and a Windows PowerShell child for PotPlayer messages. Both exit with the app. All UI libraries are served locally.
+**[Download CourseShelf.ipa for iPhone](https://github.com/cuchim123123/courses-shelf/releases/latest/download/CourseShelf.ipa)** · [iPhone installation guide](IPHONE.md) · [All releases](https://github.com/cuchim123123/courses-shelf/releases)
 
-## Daily use
+| I want to… | Start here |
+| --- | --- |
+| Open the web app I already installed | [Run on Windows](#run-on-windows) |
+| Install the web app for the first time | [First-time Windows setup](#first-time-windows-setup) |
+| Install on iPhone from Windows | [iPhone setup](#iphone-setup) |
 
-Double-click **CourseShelf.vbs** in the checkout. Allow a few seconds for the browser to open and indexing to finish. A new window or tab uses a session link, so launch from the script after a restart. Work in one tab to avoid conflicting saves. **Exit CourseShelf** shuts down the app immediately. Closing the browser expires the server after roughly two minutes without requests. PotPlayer is a separate application and remains under your control.
+## Run on Windows
+
+1. Open File Explorer and go to `D:\coursera\src_not_a_course` or the folder where you installed CourseShelf.
+2. Double-click **CourseShelf.vbs**. Your default browser opens automatically. Wait for **Study overview**, then choose **Library** and open a course.
+3. When finished, choose **Exit CourseShelf** in the sidebar. Use the launcher again next time. Closing all tabs also stops the server after about two minutes.
+
+**Prefer a terminal or have VBScript disabled?** Open PowerShell and run these commands. Adjust the path if needed.
+
+```powershell
+Set-Location -LiteralPath 'D:\coursera\src_not_a_course'
+npm.cmd start
+```
+
+Leave PowerShell open while studying. If your browser does not open, copy the **entire** address printed in PowerShell, including the long session token, into Edge or Chrome. The bare address `http://127.0.0.1:47631` can return 403. The token changes on restart. Keep it private.
+
+## First-time Windows setup
+
+### 1. Install the prerequisites
+
+Install [Node.js for Windows](https://nodejs.org/en/download) with npm. Use Node 22.21 or a newer compatible LTS release. Open a **new** PowerShell window and verify both commands print versions.
+
+```powershell
+node --version
+npm.cmd --version
+```
+
+You also need a modern browser. PotPlayer is optional. Windows PowerShell 5.1 supplies the PotPlayer bridge.
+
+### 2. Put the application next to the courses
+
+CourseShelf scans the **parent** of its application folder. The example below uses `D:\coursera`. Keep the application folder named `src_not_a_course` so the scanner excludes it.
+
+```text
+D:\coursera\
+├── introduction-to-mongodb\
+├── java-development-with-databases\
+└── src_not_a_course\
+    ├── CourseShelf.vbs
+    ├── package.json
+    └── server.js
+```
+
+**Without Git:** [Download the source ZIP](https://github.com/cuchim123123/courses-shelf/archive/refs/heads/main.zip), choose **Extract All**, then move the extracted folder that contains `package.json` into your library and rename it `src_not_a_course`. Check for an extra nested folder before continuing.
+
+**With Git:** If the application folder does not already exist, use [Git for Windows](https://git-scm.com/download/win) and run the following instead.
+
+```powershell
+Set-Location -LiteralPath 'D:\coursera'
+git clone https://github.com/cuchim123123/courses-shelf.git src_not_a_course
+```
+
+### 3. Install dependencies and start
+
+```powershell
+Set-Location -LiteralPath 'D:\coursera\src_not_a_course'
+npm.cmd ci
+npm.cmd start
+```
+
+Wait for `npm.cmd ci` to finish successfully before starting. It needs internet for the initial download. After that, you can [run offline](#run-on-windows) without repeating the install.
+
+### 4. Check your library and player
+
+- Open **Settings → Local library** and verify the displayed path and course count. After adding courses, select **Rescan library**.
+- For playback inside the web app, choose **Settings → Preferred player → Browser**. To use PotPlayer, leave the default, open a video lesson and choose **Open in PotPlayer**. If detection fails, enter the full path to your installed executable in **Settings → PotPlayer executable**.
+- If you see a missing `package.json` error, run `Get-Location` and check that the current directory contains `package.json`. If a module is missing, exit CourseShelf and run `npm.cmd ci` in that directory.
+- Before updating, use **Settings → Save backup**. Keep `.local\profile` in place. With a Git checkout, exit CourseShelf, run `git pull --ff-only` and `npm.cmd ci` from the application directory, then relaunch.
+
+## iPhone setup
+
+**[Download the IPA directly](https://github.com/cuchim123123/courses-shelf/releases/latest/download/CourseShelf.ipa)** on your Windows PC. You need an iPhone running iOS 17 or newer, a USB cable, an Apple Account and [Sideloadly](https://sideloadly.io/).
+
+1. Install Sideloadly and its Windows prerequisites. Connect the unlocked iPhone and tap **Trust** when asked.
+2. Drag **CourseShelf.ipa** into Sideloadly, select your iPhone, enter your Apple Account and click **Start**.
+3. Enable Developer Mode and trust the developer profile if prompted. Open CourseShelf, tap **Choose library folder**, and select the folder containing all your courses in Files.
+
+The phone runs independently of the web app. Free signing normally lasts **seven days**. Follow the [full iPhone guide](IPHONE.md) for Windows drivers, trust prompts, automatic refresh, updates and transferring progress.
+
+## Using the web app
 
 - Open **Library**, choose a title and expand a module. Use the star for favorites or the three dots for pins, archives and collections. Add content folders alongside the checkout and click **Rescan library**. The parent folder of the checkout is the library. Keep the folder name `src_not_a_course`.
 - PotPlayer is the default. Pick a lesson, module or course, then **Open in PotPlayer**. Queues start at the selected lecture. **Settings** shows the detected executable. A manual path must name a signed Kakao or Daum PotPlayer executable. Leave it empty to use registry detection.
@@ -21,13 +103,11 @@ Private files stay in ignored `.local/profile/`. The SQLite journal keeps the la
 
 ## Development
 
-Use Windows, Node.js 22.21 or a compatible later version with node:sqlite, Windows PowerShell 5.1 and a modern Chromium browser. A fresh clone requires internet for `npm ci` once. No online access is needed for study. Install dependencies and run commands inside this checkout.
+Use Windows, Node.js 22.21 or a compatible later version with node:sqlite, Windows PowerShell 5.1 and a modern Chromium browser. A fresh clone requires internet for `npm.cmd ci` once. No online access is needed for study. Install dependencies and run commands inside this checkout.
 
 ```powershell
-npm ci
-npm start
-npm test
-npm run e2e
+npm.cmd test
+npm.cmd run e2e
 node tests/native.js
 ```
 

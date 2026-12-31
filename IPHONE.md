@@ -1,34 +1,53 @@
-# CourseShelf for iPhone
+# Install CourseShelf on iPhone from Windows
 
-The iPhone app runs on iOS 17 or newer. The Windows server and PotPlayer are never required on the phone. Keep the originals on your device. The IPA contains the program and its UI dependencies only.
+**[Download CourseShelf.ipa](https://github.com/cuchim123123/courses-shelf/releases/latest/download/CourseShelf.ipa)** · [GitHub Releases](https://github.com/cuchim123123/courses-shelf/releases)
 
-## Get the IPA from Windows
+You need an iPhone running **iOS 17 or newer**, a Windows PC with internet, a USB data cable and an Apple Account. A free account works. Your course folders must already be on the phone for offline use. The PC is needed for signing and periodic renewal, not for studying.
 
-1. Sign in to GitHub and open [CourseShelf iPhone builds](https://github.com/cuchim123123/courses-shelf/actions/workflows/iphone.yml). Choose a successful run on main. For a new build choose **Run workflow**, select main and a standard macOS runner, and run it. It may queue before a Mac is assigned.
-2. In the run summary, select **CourseShelf-iPhone** under Artifacts and extract the downloaded ZIP. The file inside is **CourseShelf.ipa**. It has an ad hoc build signature for replacement by your personal signing tool. Do not unzip the IPA. Download only from this repository. A build that fails in the simulator can still contain an unverified artifact. Prefer a green run.
-3. Optional Windows helper with GitHub CLI. Run `./Get-iPhoneBuild.ps1 -Build` from the repository to start a fresh build, wait for its tests and download the IPA under .local/builds. Use `./Get-iPhoneBuild.ps1 -RunId 52819293646` to download the verified iPhone build. Without arguments it downloads the latest successful main build. It checks the IPA structure and prints its SHA-256. Signing is separate.
+## 1. Download the app on your PC
 
-   Alternatively, download directly with GitHub CLI from the repository root.
+Click the direct link above. Alternatively, open [the latest release](https://github.com/cuchim123123/courses-shelf/releases/latest), expand **Assets** and click **CourseShelf.ipa**. Save it in **Downloads**. Leave it as an IPA. The two **Source code** archives are for developers.
 
-```powershell
-$run = gh run list --workflow iphone.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-if ($run) { gh run download $run --name CourseShelf-iPhone --dir ".local/builds/$run" }
-```
+## 2. Prepare Windows
 
-## Sign and install
+1. Open [Sideloadly’s official site](https://sideloadly.io/) and download the Windows installer for your PC.
+2. Follow the Windows prerequisites on that page. Sideloadly specifies the **web versions of iTunes and iCloud** and provides Apple download links. If you have Microsoft Store versions, review its replacement instructions before installing.
+3. Install the prerequisites and Sideloadly. Restart Windows if prompted. Open iTunes, connect your unlocked iPhone by USB and tap **Trust** on the phone. Enter the device passcode when asked.
+4. Confirm iTunes can see the phone before continuing. If it cannot, try another USB data cable or port and check the [device detection FAQ](https://sideloadly.io/faq).
 
-1. Get [Sideloadly for Windows](https://sideloadly.io/) from its official site and follow its current Apple driver, iTunes and iCloud prerequisites. Use a trusted Windows machine. Only enter Apple credentials in the signing flow, never in GitHub, CourseShelf or a file in the repository.
-2. Connect your unlocked phone over USB and approve **Trust This Computer**. Choose the iPhone in Sideloadly, drag in CourseShelf.ipa, enter your Apple Account and choose **Start**. Complete Apple verification if requested. Record the final identifier Sideloadly uses. The source identifier is `io.github.cuchim123123.courseshelf`.
-3. If prompted, trust your developer profile in **Settings → General → VPN & Device Management**. On the phone, enable **Settings → Privacy & Security → Developer Mode** when required and confirm the restart. Launch CourseShelf. See the [Sideloadly FAQ](https://sideloadly.io/faq) for device detection, verification and account limits.
-4. **Free personal signing normally expires after seven days.** Before expiry, reconnect the device and sign the same IPA again with the same Apple Account and effective bundle ID. Alternatively enable Sideloadly automatic refresh with its Windows daemon and USB or configured Wi-Fi sync. A PC and connectivity are needed for signing and renewal. CourseShelf itself can study offline while the signature is valid. A free account cannot provide permanent independent signing.
-5. To update, export a backup first, then install the newer IPA over the existing app with the same account and identifier. Keep automatic refresh enabled if using it. Do not delete the old app first. If iOS creates a second installation, keep the original until you have restored the backup into the new one and verified your data.
+## 3. Sign and install the IPA
 
-## First launch and studying
+1. Open Sideloadly. Under **iDevice**, select your iPhone.
+2. Drag `CourseShelf.ipa` from Downloads onto Sideloadly’s IPA icon.
+3. Enter your Apple Account email in **Apple ID**. Leave the bundle identifier settings at their defaults. Use the same account and settings for future updates.
+4. Click **Start**. Complete any Apple password or two-factor prompts in the signing flow. CourseShelf itself never asks for Apple credentials.
+5. Wait for Sideloadly to finish, then find **CourseShelf** on the Home Screen or in the App Library. If you see a signing error, keep the exact message and check the [Sideloadly FAQ](https://sideloadly.io/faq).
 
-- Tap **Choose library folder**. In Files select the parent of all your course folders. A folder under **On My iPhone** is preferable. Use a provider that permits folder access. If using cloud storage, mark the entire library to stay downloaded. Check access in airplane mode. Keep the downloader's hidden .cache/crawl.json where present so that specialization names and IDs can be read. CourseShelf uses the [system directory picker and security-scoped bookmarks](https://developer.apple.com/documentation/uikit/providing-access-to-directories).
-- CourseShelf only reads the selected library. Files access can be lost after moving a folder, revoking permissions, replacing a provider or reinstalling. Re-select the folder if asked. Use **More → Settings & backup → Change folder** to switch and **More → Rescan library** to refresh. No path entry or Windows IP address is needed.
-- Tap a course and select a lesson. Use the native play and fullscreen controls. Double tap near the left or right edge to jump by the selected skip interval. The speed selector is below the video. Use transcript timestamps to seek. Captions are drawn over the player when available. iOS picture-in-picture depends on system settings and may omit custom caption overlays. Use Files for attachments and the built-in PDF viewer. The app cannot recreate missing exams or answer keys.
-- **More** opens Bookmarks, Activity and Settings. Roadmap entries have up and down buttons for touch reordering. Notes, collection membership, goals and progress are stored within the app on the device.
+## 4. Allow the app to open
+
+On the iPhone, follow the prompts applicable to your device.
+
+- **Developer Mode required:** Open **Settings → Privacy & Security → Developer Mode**, turn it on, restart, then confirm **Turn On** after unlocking. If the option is missing, first complete the installation and try opening CourseShelf.
+- **Untrusted Developer:** Open **Settings → General → VPN & Device Management**. Under **Developer App**, select the Apple Account used to sign CourseShelf. Tap **Trust** and follow the verification prompts. Stay online until verification finishes.
+
+## 5. Select your course library
+
+1. Open **Files → Browse** and locate the course folders. If a cloud provider shows a download symbol, download the entire folder first. **On My iPhone** is the simplest location for offline use.
+2. Launch **CourseShelf → Choose library folder**. Navigate into the parent directory where you can see the individual course folders. For example, if the course is in `On My iPhone/coursera/introduction-to-mongodb`, select **coursera**. Tap **Open** or **Done** to confirm.
+3. Wait for **Study overview**, open **Library**, and play a lecture. Open a reading with an image. Close and reopen the app in airplane mode to confirm both the folder permission and local files are available.
+4. For new courses choose **More → Rescan library**. For a moved folder or expired permission choose **More → Settings & backup → Change folder**. Preserve the downloader’s hidden `.cache/crawl.json` files when present so specializations and course IDs continue to match.
+
+## Keep the app working after seven days
+
+[Free Apple signing normally lasts seven days](https://sideloadly.io/faq). The app can stop launching when that period ends. **Keep the existing app installed.**
+
+- **Manual refresh:** Reconnect the iPhone before expiry. Repeat step 3 with the same IPA, Apple Account and bundle identifier settings. If the signature already expired, re-sign it the same way.
+- **Automatic refresh:** Enable automatic refresh in Sideloadly during installation. Leave its daemon running on Windows and periodically connect the phone by USB. For wireless refresh, first enable **Sync with this iPhone over Wi-Fi** in iTunes while connected by USB. Keep the PC and phone on the same network.
+- **New CourseShelf version:** First use **More → Settings & backup → Save backup**. Download the new IPA and install it over the existing app with the same signing identity. The source bundle ID is `io.github.cuchim123123.courseshelf`. If a second app appears, keep the original until you have verified your data in the new one.
+
+## Playback and study controls
+
+Use the native player for playback and fullscreen. Double-tap near either edge to skip, or tap a transcript timestamp to seek. The speed selector is below the video. Picture-in-picture availability depends on iOS settings and custom captions may disappear in PiP. **More** opens bookmarks, activity and settings.
 
 ## Transfer records in either direction
 
@@ -36,6 +55,12 @@ if ($run) { gh run download $run --name CourseShelf-iPhone --dir ".local/builds/
 2. Transfer that JSON using a method you trust, such as a USB drive accessible from Files, or your preferred Files provider. Do not commit or publicly share backups. No video files are part of the JSON.
 3. Back up the destination separately. Open **Restore CourseShelf backup** in Settings, choose the transferred JSON and confirm. Restore replaces the destination profile, including preferences. It does not merge concurrent edits. Check a known lesson, timestamp and note before removing backups. Keep one authoritative copy if frequently switching devices.
 4. Current identifiers use downloader metadata or normalized paths relative to the library, including PDF page keys. For old Windows profiles based on full paths, first open this release on Windows against the original location and export a new backup. A different hierarchy or missing downloader metadata can prevent a match. The native PDF viewer does not sync its current page.
+
+## Optional developer builds
+
+The [published IPA](https://github.com/cuchim123123/courses-shelf/releases/latest/download/CourseShelf.ipa) is ready for personal signing. To build from main yourself, sign in to GitHub with workflow access, open [CourseShelf iPhone builds](https://github.com/cuchim123123/courses-shelf/actions/workflows/iphone.yml) and use **Run workflow**. After the simulator step passes, download **CourseShelf-iPhone** and extract the ZIP once.
+
+With GitHub CLI configured, run `./Get-iPhoneBuild.ps1 -Build` in PowerShell from the repository root to start a workflow, wait and download its IPA under `.local/builds`. Without arguments it retrieves the latest successful main build. Actions artifacts expire. Use Releases for the maintained download.
 
 ## Build and checks
 
