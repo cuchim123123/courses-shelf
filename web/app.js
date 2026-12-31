@@ -70,7 +70,12 @@ const get = (id) => lessons.find((l) => l.id === id),
   flag = (c) => state.flags[c.id] || {},
   done = (l) => prog(l).done,
   pct = (list) =>
-    Math.round((100 * list.filter(done).length) / (list.length || 1)),
+    list.length && list.every(done)
+      ? 100
+      : Math.min(
+          99,
+          Math.round((100 * list.filter(done).length) / (list.length || 1)),
+        ),
   recent = (c) => Math.max(0, ...c.lessons.map((l) => prog(l).at || 0));
 const bar = (n) => `<div class="bar"><div style="width:${n}%"></div></div>`;
 const uid = () =>
@@ -214,7 +219,7 @@ function card(c) {
         (done(l) ? 0 : Math.max(0, (l.duration || 0) - (prog(l).time || 0))),
       0,
     );
-  return `<article class="card">${cover(c)}<div class="info"><small>${esc(c.group || c.provider || "Course")}</small><h3><button data-do="course:${c.id}">${esc(c.name)}</button></h3><span>${c.lessons.length} lessons ${s ? " · " + minutes(s) + " video left" : ""}</span>${bar(n)}<div class="row"><small>${n === 100 ? "Completed" : recent(c) || n ? "In progress" : "Not started"}</small><b>${n}%</b></div></div><div class="tools">${btn("fav:" + c.id, "", "star", f.fav ? "starred" : "", "Favorite") + btn("organize:" + c.id, "", "ellipsis", "", "Organize course")}</div></article>`;
+  return `<article class="card">${cover(c)}<div class="info"><small>${esc(c.group || c.provider || "Course")}</small><h3><button data-do="course:${c.id}">${esc(c.name)}</button></h3><span>${c.lessons.length} lessons ${s ? " · " + minutes(s) + " video left" : ""}</span>${bar(n)}<div class="row"><small>${n === 100 ? `<span class="course-done">${icon("circle-check")} Completed</span>` : recent(c) || n ? "In progress" : "Not started"}</small><b>${n}%</b></div></div><div class="tools">${btn("fav:" + c.id, "", "star", f.fav ? "starred" : "", "Favorite") + btn("organize:" + c.id, "", "ellipsis", "", "Organize course")}</div></article>`;
 }
 function home() {
   let recentList = courses
@@ -229,9 +234,10 @@ function home() {
     : recentList.find((c) => flag(c).pin) || recentList[0];
   if (!c)
     return "<p>No active courses. Check the Library archive or rescan.</p>";
+  const finished = c.lessons.every(done);
   let next =
     l && !done(l) ? l : c.lessons.find((x) => !done(x)) || c.lessons[0];
-  return `<div class="hero">${art()}<div><small>${l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><p>${esc(next.name)} ${prog(next).time ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
+  return `<div class="hero">${art()}<div><small>${finished ? "Course completed" : l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><p>${esc(next.name)} ${prog(next).time ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, finished ? "Review course" : l && l !== next ? "Next lesson" : l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
 ${numbers()}${state.paths.length ? pathCard(state.paths[0], true) : ""}<div class="row"><h2>${recentList.filter(recent).length ? "Recently studied" : "From your library"}</h2>${btn("page:Library", "All " + courses.length + " courses", "arrow-right")}</div><div class="grid">${recentList.slice(0, 3).map(card).join("")}</div>`;
 }
 function numbers() {
@@ -322,23 +328,40 @@ function cards() {
     `<p>${cs.length} courses</p><div class="grid ${p.list ? "list" : ""}">${cs.map(card).join("") || "No matching courses."}</div>`;
   icons();
 }
+function moduleProgress(count, total) {
+  return `<span class="module-progress" aria-label="${count} of ${total} completed">${count === total ? icon("check") : ""}${count}/${total}</span>`;
+}
+function lessonButton(l) {
+  const finished = done(l),
+    active = l === current,
+    detail = l.kind + (l.duration ? " · " + clock(l.duration) : "");
+  return `<button class="lesson-link${active ? " selected" : ""}${finished ? " finished" : ""}" data-do="open:${l.id}" ${active ? 'aria-current="step"' : ""} aria-label="${esc(l.name)} · ${detail}${finished ? " · Completed" : ""}" title="${finished ? "Completed · " : ""}${detail}">${icon(finished ? "circle-check" : l.kind === "Video" ? "circle-play" : "file-text")}<span>${esc(l.name)}</span></button>`;
+}
+function courseProgress(c) {
+  const count = c.lessons.filter(done).length;
+  return `<div class="course-progress" role="status"><div><h3>Curriculum</h3><strong>${pct(c.lessons)}%</strong></div>${bar(pct(c.lessons))}<small>${count === c.lessons.length ? "Course completed" : count + " of " + c.lessons.length + " lessons complete"}</small></div>`;
+}
 function curriculum(c) {
+  const target = current || c.lessons.find((l) => !done(l)) || c.lessons[0];
   return Object.entries(
     c.lessons.reduce((m, l) => {
       (m[l.module] ??= []).push(l);
       return m;
     }, Object.create(null)),
   )
-    .map(
-      ([m, list], i) =>
-        `<details ${list.includes(current) || (!current && !i) ? "open" : ""}><summary>${i + 1}. ${esc(m)} <small>${list.filter(done).length}/${list.length}</small></summary>${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<small>${esc(l.section)}</small>` : "") + btn("open:" + l.id, l.name, done(l) ? "circle-check" : l.kind === "Video" ? "circle-play" : "file-text", current === l ? "selected" : "", l.kind + " · " + (l.duration ? clock(l.duration) : l.file.name))).join("")}</details>`,
-    )
+    .map(([m, list], i) => {
+      const count = list.filter(done).length;
+      return `<details class="module${count === list.length ? " finished" : ""}" ${list.includes(target) ? "open" : ""}>
+   <summary>${icon("chevron-right")}<span class="module-title">${i + 1}. ${esc(m)}</span>${moduleProgress(count, list.length)}</summary>
+   ${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<small>${esc(l.section)}</small>` : "") + lessonButton(l)).join("")}</details>`;
+    })
     .join("");
 }
 function outline(c) {
+  const next = c.lessons.find((l) => !done(l));
   modal(
     c.name,
-    `<p>${esc(c.group)} ${esc(c.description)}</p>${bar(pct(c.lessons))}<p>${c.lessons.filter(done).length} / ${c.lessons.length} complete</p>${btn("open:" + (c.lessons.find((l) => !done(l)) || c.lessons[0]).id, "Continue", "play", "primary")}${btn("organize:" + c.id, "Organize", "folder")}<div class="outline">${curriculum(c)}</div>`,
+    `<p>${esc(c.group)} ${esc(c.description)}</p>${bar(pct(c.lessons))}<p>${c.lessons.filter(done).length} / ${c.lessons.length} complete</p>${btn("open:" + (next || c.lessons[0]).id, next ? "Continue" : "Review course", next ? "play" : "rotate-ccw", "primary")}${btn("organize:" + c.id, "Organize", "folder")}<div class="outline">${curriculum(c)}</div>`,
   );
 }
 let tracks = [],
@@ -356,6 +379,7 @@ function openLesson(l, time) {
   if (!l) return toast("This lesson is no longer indexed");
   dialog.close();
   current = l;
+  deferredLesson = null;
   course = parent(l.course);
   page = "Study";
   mode = phone ? "iPhone" : p.player || "PotPlayer";
@@ -382,8 +406,8 @@ async function study() {
   lastInput = 0;
   openedAt = Date.now();
   app.innerHTML = `<div class="study ${!phone && p.focus ? "focus" : ""} ${phone || p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
-<header>${btn("back", "", "arrow-left", "", "Library") + btn("collapse", "", "panel-left", "", "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + btn("complete", done(l) ? "Completed" : "Mark complete", "check", "primary")}</header>
-<div class="workspace"><div class="outline"><h3>Curriculum</h3>${bar(pct(course.lessons))}${curriculum(course)}</div>
+<header>${btn("back", "", "arrow-left", "", "Library") + btn("collapse", "", "panel-left", "", "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + completionButton(l)}</header>
+<div class="workspace"><div class="outline">${courseProgress(course)}${curriculum(course)}</div>
 <div class="lesson"><small>${esc(l.module)} / ${esc(l.kind)}</small><h2>${esc(l.name)}</h2>
 ${
   isVideo
@@ -406,7 +430,7 @@ ${
       }</div>`
     : `<div class="row">${btn("smaller", "A−") + btn("larger", "A+") + btn("width", "Reading width", "move-horizontal")}</div>`
 }
-<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for matching media</p>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
+<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for playback in PotPlayer</p>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
 <div class="row wrap">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
 <div id="companion"></div></div>
 <div class="side" style="width:${+p.side || 355}px"><div id="grip"></div><div class="row tabs">${["Transcript", "Notes", "Files"].map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
@@ -748,15 +772,72 @@ function position() {
     (native.id === current?.id ? native.time : prog(current).time || 0)
   );
 }
-async function launch(time) {
-  if (dirty) await flush();
-  await api("play", {
-    id: current.id,
+let launchPrompt = null,
+  deferredLesson = null,
+  requestingLaunch = false;
+function askAfterLaunch(l) {
+  const box = document.createElement("dialog");
+  box.className = "finish-prompt";
+  box.setAttribute("aria-labelledby", "finish-title");
+  box.setAttribute("aria-describedby", "finish-lesson");
+  box.addEventListener("cancel", (e) => e.preventDefault());
+  box.innerHTML = `<div class="finish-kicker">${icon("monitor-play")} PotPlayer</div>
+ <h2 id="finish-title">Did you finish this lesson?</h2>
+ <p id="finish-lesson">${esc(l.name)}</p>
+ <div class="finish-actions"><button type="button" autofocus>Not yet</button><button type="button" class="primary">${icon("check")}I’ve completed</button></div>
+ <p class="finish-hint">You can turn on automatic completion in Settings → Playback.</p>`;
+  document.body.append(box);
+  launchPrompt = box;
+  icons();
+  box.showModal();
+  const [later, finish] = box.querySelectorAll("button");
+  function respond(completed) {
+    if (completed) {
+      prog(l).done = true;
+      save(0);
+      if (current === l) completion();
+    } else deferredLesson = l.id;
+    box.close();
+    box.remove();
+    launchPrompt = null;
+  }
+  later.onclick = () => respond(false);
+  finish.onclick = () => respond(true);
+}
+async function launch(time, explicit = false) {
+  const l = current,
+    button = explicit ? $('.native [data-do="play"]') : null;
+  const request = {
+    id: l.id,
     time,
     scope: $("#scope")?.value.toLowerCase(),
     lang: chosen?.lang,
-  });
-  toast("Sent to PotPlayer");
+  };
+  const ask = explicit && !done(l) && !p.completeOnLaunch;
+  if (button) {
+    requestingLaunch = true;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+  }
+  try {
+    if (dirty) await flush();
+    await api("play", request);
+    if (!explicit || done(l)) return toast("Sent to PotPlayer");
+    if (!ask) {
+      prog(l).done = true;
+      save(0);
+      if (current === l) completion();
+      toast("Sent to PotPlayer · Lesson marked complete");
+    } else askAfterLaunch(l);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    if (button) {
+      requestingLaunch = false;
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  }
 }
 function seek(t) {
   if (phone) return phone.call("seek", { time: Math.max(0, t) });
@@ -766,11 +847,35 @@ function seek(t) {
 function neighbor(n) {
   return course.lessons[course.lessons.indexOf(current) + n];
 }
-function completion() {
-  let b = $('[data-do="complete"]');
-  if (b) b.textContent = done(current) ? "Completed" : "Mark complete";
+function completionButton(l) {
+  const finished = !!done(l);
+  return `<button data-do="complete" class="completion ${finished ? "checked" : "primary"}" aria-pressed="${finished}" title="${finished ? "Mark incomplete" : "Mark complete"}">${icon(finished ? "circle-check" : "check")}${finished ? "Completed" : "Mark complete"}</button>`;
 }
-
+function completion() {
+  const outline = $(".workspace .outline");
+  if (!outline) return;
+  const row = outline.querySelector('[data-do="open:' + current.id + '"]');
+  const group = row.closest("details");
+  const list = course.lessons.filter((l) => l.module === current.module),
+    count = list.filter(done).length;
+  const focused = document.activeElement;
+  const scroll = outline.scrollTop;
+  row.outerHTML = lessonButton(current);
+  group.classList.toggle("finished", count === list.length);
+  group.querySelector(".module-progress").outerHTML = moduleProgress(
+    count,
+    list.length,
+  );
+  outline.querySelector(".course-progress").outerHTML = courseProgress(course);
+  const button = $(".study .completion");
+  button.outerHTML = completionButton(current);
+  if (focused === button)
+    $(".study .completion").focus({ preventScroll: true });
+  icons();
+  if (focused === row)
+    outline.querySelector(".selected").focus({ preventScroll: true });
+  outline.scrollTop = scroll;
+}
 function markdown(s) {
   return DOMPurify.sanitize(marked.parse(s), {
     ALLOWED_TAGS:
@@ -889,7 +994,7 @@ function addItem(r) {
   $("#pick").onchange();
 }
 function settings() {
-  return `<div class="panel"><h2>Playback</h2><div class="desktopOnly"><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label></div><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Autoplay consecutive ${phone ? "" : "browser "}videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> ${phone ? "Video" : "Browser"} captions</label></div>
+  return `<div class="panel"><h2>Playback</h2><div class="desktopOnly"><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label><label><input type="checkbox" data-pref="completeOnLaunch" ${p.completeOnLaunch ? "checked" : ""}> Mark complete when I open in PotPlayer</label><p>Skip the reminder and complete the selected lesson on launch. Seeking or advancing through a playlist won’t trigger this setting.</p></div><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Autoplay consecutive ${phone ? "" : "browser "}videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> ${phone ? "Video" : "Browser"} captions</label></div>
 <div class="panel"><h2>Local library</h2>${phone ? btn("choose", "Change folder", "folder-open") + "<p>Keep files downloaded. If permission expires, select the parent folder again in Files.</p>" : ""}<p>${esc(root)} · ${courses.length} courses · ${lessons.length} lessons</p><p>${stats.documents} readings · ${stats.total} image references · ${stats.missing.length} unresolved</p>${[...stats.missing, ...issues, ...lessons.filter((l) => l.kind === "Video" && !l.subs.length).map((l) => "No subtitles · " + l.name)].map((x) => `<p>${esc(x)}</p>`).join("")}${btn("refresh", "Rescan", "refresh-cw")}</div><div class="panel"><h2>Personal data</h2>${btn("backup", "Save backup", "download")}<label>Restore CourseShelf backup<input type="file" id="restore" accept=".json"></label></div>`;
 }
 function download(name, text) {
@@ -977,6 +1082,7 @@ dialog.onclose = () => {
   else if (["Notes", "Bookmarks"].includes(page)) render();
 };
 document.onclick = async (e) => {
+  if (requestingLaunch || launchPrompt) return;
   if (e.target.matches(".picture img")) e.target.classList.toggle("zoom");
   let b = e.target.closest("[data-do]");
   if (!b) return;
@@ -1089,11 +1195,9 @@ document.onclick = async (e) => {
     }
     case "complete":
       prog(current).done = !done(current);
+      deferredLesson = done(current) ? null : current.id;
       completion();
       save();
-      $(".outline").innerHTML =
-        "<h3>Curriculum</h3>" + bar(pct(course.lessons)) + curriculum(course);
-      icons();
       return;
     case "player":
       mode = mode === "Browser" ? "PotPlayer" : "Browser";
@@ -1101,7 +1205,7 @@ document.onclick = async (e) => {
       save();
       return study();
     case "play":
-      return launch(done(current) ? 0 : prog(current).time || 0);
+      return launch(done(current) ? 0 : prog(current).time || 0, true);
     case "seek":
       return seek(+id);
     case "rewind":
@@ -1305,7 +1409,7 @@ document.onchange = async ({ target: t }) => {
   }
 };
 document.onkeydown = (e) => {
-  if (dialog.open) return;
+  if (dialog.open || launchPrompt || requestingLaunch) return;
   if (e.target.id === "global" && e.key === "Enter") {
     query = e.target.value.trim();
     if (query) {
@@ -1359,7 +1463,7 @@ function tick() {
           "Connected") +
         " · " +
         clock(native.duration)
-      : "No matching PotPlayer signal · manual completion available";
+      : "Waiting for playback in PotPlayer";
     $("#position").textContent = clock(t);
     $(".native .bar div").style.width =
       (matched && native.duration ? (t / native.duration) * 100 : 0) + "%";
@@ -1384,6 +1488,9 @@ function tick() {
       video &&
       !media &&
       !phone &&
+      !requestingLaunch &&
+      !launchPrompt &&
+      deferredLesson !== current.id &&
       native.duration > 0 &&
       t > native.duration - 1.5 &&
       !pr.done
@@ -1404,7 +1511,7 @@ async function poll() {
     let status = await api("status");
     native = status.native;
     if (status.error) throw Error(status.error);
-    if (!status.scanning && (first || scanPending)) {
+    if (!launchPrompt && !status.scanning && (first || scanPending)) {
       let lib = await api("library");
       ({ courses, stats, issues, root, detected } = lib);
       if (first) {
@@ -1427,13 +1534,15 @@ async function poll() {
       mode === "PotPlayer" &&
       current.kind === "Video" &&
       native.id &&
+      !requestingLaunch &&
+      !launchPrompt &&
       native.id !== lastNative &&
       native.id !== current.id &&
       Date.now() - openedAt > 1500 &&
       native.state === "2"
     )
       openLesson(get(native.id));
-    lastNative = native.id;
+    if (!requestingLaunch && !launchPrompt) lastNative = native.id;
     tick();
   } catch (e) {
     toast(e.message);

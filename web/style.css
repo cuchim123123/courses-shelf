@@ -782,3 +782,193 @@ iframe {
     min-width: 0;
   }
 }
+
+/* Progress remains readable independently of the active lesson highlight. */
+.course-progress > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.course-progress h3 {
+  margin: 0;
+}
+.course-progress strong {
+  font-size: 14px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.course-progress .bar {
+  margin: 9px 0 6px;
+  height: 6px;
+}
+.course-progress .bar div {
+  transition: width 0.2s ease;
+}
+.outline .course-progress small {
+  margin: 0 0 10px;
+  font-weight: 500;
+}
+.module summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.module summary::-webkit-details-marker {
+  display: none;
+}
+.module summary > svg.lucide {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.module[open] summary > svg {
+  transform: rotate(90deg);
+}
+.module .module-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+.module-progress,
+.course-done {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  white-space: nowrap;
+  line-height: 1.5;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+}
+.module.finished .module-progress,
+.info .course-done,
+.completion.checked {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 600;
+}
+.module-progress svg.lucide,
+.course-done svg.lucide {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+.module.finished .module-title {
+  color: var(--muted);
+}
+.outline .lesson-link {
+  align-items: flex-start;
+  line-height: 1.45;
+  padding: 10px 9px;
+  margin: 1px 0;
+  gap: 9px;
+}
+.lesson-link span {
+  color: inherit;
+}
+.lesson-link svg.lucide {
+  margin-top: 1px;
+  width: 18px;
+  height: 18px;
+}
+.lesson-link.finished {
+  color: var(--muted);
+}
+.lesson-link.finished span {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+  text-decoration-thickness: 1px;
+}
+.lesson-link.finished svg.lucide {
+  fill: var(--accent);
+  color: var(--panel);
+  stroke-width: 2.4;
+}
+.outline .lesson-link.selected {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+.lesson-link.finished:hover span,
+.lesson-link.finished:focus-visible span {
+  text-decoration: none;
+}
+.completion.checked:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.native .row {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.native #position {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.native #signal {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.native .bar {
+  margin: 0;
+}
+
+.finish-prompt {
+  width: min(444px, calc(100vw - 28px));
+  padding: 26px;
+  box-shadow: 0 24px 70px #092b2540;
+}
+.finish-prompt::backdrop {
+  background: rgba(6, 28, 25, 0.54);
+  backdrop-filter: blur(3px);
+}
+.finish-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 16px;
+}
+.finish-prompt h2 {
+  margin-bottom: 8px;
+}
+#finish-lesson {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+.finish-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.finish-actions button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  border-color: var(--line);
+}
+.finish-actions .primary {
+  flex-grow: 2;
+}
+.finish-hint {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin: 20px 0 0;
+  font-size: 13px;
+}
+.native button[aria-busy="true"] {
+  opacity: 0.75;
+  cursor: progress;
+}

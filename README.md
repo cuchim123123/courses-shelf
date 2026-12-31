@@ -92,10 +92,11 @@ The phone runs independently of the web app. Free signing normally lasts **seven
 
 - Open **Library**, choose a title and expand a module. Use the star for favorites or the three dots for pins, archives and collections. Add content folders alongside the checkout and click **Rescan library**. The parent folder of the checkout is the library. Keep the folder name `src_not_a_course`.
 - PotPlayer is the default. Pick a lesson, module or course, then **Open in PotPlayer**. Queues start at the selected lecture. **Settings** shows the detected executable. A manual path must name a signed Kakao or Daum PotPlayer executable. Leave it empty to use registry detection.
+- When you choose **Open in PotPlayer** for an unfinished lesson, CourseShelf waits for **Not yet** or **I’ve completed**. Choose **Not yet** to use transcripts or take notes while watching. Use **Mark complete** later, or click **Completed** to undo. To skip the reminder, enable **Settings → Playback → Mark complete when I open in PotPlayer**. Only the selected lesson is completed on launch. Seeking or moving through the playlist does not count as a launch.
 - Keep the study tab visible beside PotPlayer. Clicking transcript times, timestamped notes or bookmarks requests a seek. The browser alternative uses native video controls, including fullscreen and picture-in-picture where supported. Choose the preferred default in Settings. Use **Files** to read PDF attachments or save copies of other files for their associated applications.
 - Press **/** to search, **F** for focus, **N** for a note, **Alt + arrows** for lessons, **Space** to toggle browser playback and **arrows** to skip. Shortcuts apply outside form controls and the reading frame. Drag the left edge of the tools panel to resize it. Click a diagram to enlarge it.
 - Notes save on edit. Export Markdown from Notes. Roadmaps reference the same indexed lessons. Add courses, modules or lessons with phase and section labels, drag entries to reorder and set their status. Required entries and those explicitly completed count toward the percentage. Optional and skipped entries are excluded. The first path appears on Home.
-- Progress uses explicit completion or observed playback end. Study time estimates visible playback from advancing samples and counts reading for a short period after interaction. Time outside the browser session, hidden tabs and paused playback are excluded. Manual completion is available for every lesson.
+- Progress uses your completion choice, the optional launch setting or observed playback end. Study time estimates visible playback from advancing samples and counts reading for a short period after interaction. Time outside the browser session, hidden tabs and paused playback are excluded. Manual completion is available for every lesson.
 
 ## Data and recovery
 
@@ -107,6 +108,7 @@ Use Windows, Node.js 22.21 or a compatible later version with node:sqlite, Windo
 
 ```powershell
 npm.cmd test
+node tests/completion.js
 npm.cmd run e2e
 node tests/native.js
 ```

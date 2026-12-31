@@ -24,7 +24,7 @@ let status = {},
   pid;
 let stop = monitor((s) => (status = s));
 async function check(l, t, scope = "lesson") {
-  play(root, data, dir, exe, { id: l.id, time: t, scope });
+  await play(root, data, dir, exe, { id: l.id, time: t, scope });
   for (let i = 0; i < 22; i++) {
     await sleep(600);
     if (scope === "module" && i % 3 === 0)
@@ -54,5 +54,10 @@ try {
   );
 } finally {
   stop();
-  if (/^\d+$/.test(pid)) ps("(Get-Process -Id " + pid + ").CloseMainWindow()");
+  if (/^\d+$/.test(pid))
+    ps(
+      "$testedPlayer=Get-Process -Id " +
+        pid +
+        " -ErrorAction SilentlyContinue; if ($testedPlayer.ProcessName -eq 'PotPlayerMini64') { $testedPlayer.CloseMainWindow() }; exit 0",
+    );
 }

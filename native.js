@@ -77,8 +77,13 @@ export function play(root, data, dir, exe, { id, time, scope, lang }) {
     stdio: "ignore",
     windowsHide: false,
   });
-  proc.on("error", () => {});
-  proc.unref();
+  return new Promise((resolve, reject) => {
+    proc.once("error", () => reject(Error("PotPlayer could not start")));
+    proc.once("spawn", () => {
+      proc.unref();
+      resolve();
+    });
+  });
 }
 export function monitor(onData) {
   let child = spawn(

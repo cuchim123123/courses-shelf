@@ -172,7 +172,7 @@ const server = http.createServer(async (req, res) => {
         return json(true);
       }
       if (p === "play") {
-        play(root, data, dir, state.prefs.exe || detected, b);
+        await play(root, data, dir, state.prefs.exe || detected, b);
         return json(true);
       }
       if (p === "quit") {
