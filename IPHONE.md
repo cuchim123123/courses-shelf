@@ -47,7 +47,11 @@ On the iPhone, follow the prompts applicable to your device.
 
 ## Playback and study controls
 
-Use the native player for playback and fullscreen. Double-tap near either edge to skip, or tap a transcript timestamp to seek. The speed selector is below the video. Picture-in-picture availability depends on iOS settings and custom captions may disappear in PiP. **More** opens bookmarks, activity and settings.
+- **Navigate** with the list button beside the back arrow. The curriculum opens on the current lesson. A check and crossed-out title show what you’ve finished. Close the sheet to keep studying or tap a lesson to switch. The back arrow returns to the screen you came from.
+- **Watch** in portrait or turn the phone sideways for video beside your study tools. Tap the video for playback and fullscreen controls. Double-tap near either edge to skip. Speed and available captions are below the player in portrait. Picture-in-picture depends on iOS settings and may hide custom captions.
+- **Find a passage** in Transcript. Tap a timestamp to seek. Scrolling pauses automatic following so you can read ahead. Tap **Live** to clear the filter and return to the current line.
+- **Continue** with **Up next** after a video finishes. The app marks it complete automatically. Tap **Mark complete** to finish manually or **Completed** to undo. For continuous playback, enable **Autoplay consecutive videos** under **More → Settings & backup**.
+- **More** also opens bookmarks and activity.
 
 ## Transfer records in either direction
 

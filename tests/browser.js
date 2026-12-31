@@ -90,6 +90,18 @@ try {
   await open(video);
   await p.waitForSelector(".cues");
   await shot("native");
+  await p.locator(".cues").dispatchEvent("wheel", { deltaY: 140 });
+  assert.equal(await p.locator('[data-do="follow"]').textContent(), "Live");
+  await p.fill("#cueFind", "unlikely-transcript-string-8391");
+  assert.equal(await p.locator(".cue-count").textContent(), "No matches");
+  await click("tab:Files");
+  assert.equal(
+    await p.locator("#cueFind").inputValue(),
+    "unlikely-transcript-string-8391",
+  );
+  await click("follow");
+  assert.equal(await p.locator("#cueFind").inputValue(), "");
+  await click("tab:Notes");
   await p.setViewportSize({ width: 760, height: 860 });
   await shot("narrow");
   await p.setViewportSize({ width: 1440, height: 900 });
