@@ -48,9 +48,11 @@ On the iPhone, follow the prompts applicable to your device.
 ## Playback and study controls
 
 - **Navigate** with the list button beside the back arrow. The curriculum opens on the current lesson. A check and crossed-out title show what you’ve finished. Close the sheet to keep studying or tap a lesson to switch. The back arrow returns to the screen you came from.
-- **Watch** in portrait or turn the phone sideways for video beside your study tools. Tap the video for playback and fullscreen controls. Double-tap near either edge to skip. Speed and available captions are below the player in portrait. Picture-in-picture depends on iOS settings and may hide custom captions.
+- **Watch** by opening a video. Playback starts automatically. Tap the player for fullscreen controls or double-tap near either edge to skip. Use the speed menu for **1.75×** and the caption icon to turn available subtitles on or off. The app remembers both choices. Picture-in-picture depends on iOS settings and may hide custom captions.
+- **Resize** by dragging the divider between the player and study tools. Portrait and landscape keep separate sizes. Double-tap the divider to reset the current orientation. In landscape the **Course** tab opens first. Tap **Transcript**, **Notes** or **Files** to switch tools.
+- **Go back** by swiping from the left edge. Drag down from the top of a sheet to dismiss it. The arrow and close buttons work too.
 - **Find a passage** in Transcript. Tap a timestamp to seek. Scrolling pauses automatic following so you can read ahead. Tap **Live** to clear the filter and return to the current line.
-- **Continue** with **Up next** after a video finishes. The app marks it complete automatically. Tap **Mark complete** to finish manually or **Completed** to undo. For continuous playback, enable **Autoplay consecutive videos** under **More → Settings & backup**.
+- **Continue** after a video ends with **Next**, stay on the finished lesson with **Cancel**, or choose **Curriculum** to see your place. Next is disabled on the final lesson. Tap **Mark complete** to finish manually or **Completed** to undo. For continuous playback, enable **Skip the completion dialog between consecutive videos** under **More → Settings & backup**.
 - **More** also opens bookmarks and activity.
 
 ## Transfer records in either direction

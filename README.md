@@ -91,11 +91,29 @@ The phone runs independently of the web app. Free signing normally lasts **seven
 ## Using the web app
 
 - Open **Library**, choose a title and expand a module. Use the star for favorites or the three dots for pins, archives and collections. Add content folders alongside the checkout and click **Rescan library**. The parent folder of the checkout is the library. Keep the folder name `src_not_a_course`.
-- PotPlayer is the default. Pick a lesson, module or course, then **Open in PotPlayer**. Queues start at the selected lecture. **Settings** shows the detected executable. A manual path must name a signed Kakao or Daum PotPlayer executable. Leave it empty to use registry detection.
-- When you choose **Open in PotPlayer** for an unfinished lesson, CourseShelf waits for **Not yet** or **I’ve completed**. Choose **Not yet** to use transcripts or take notes while watching. Use **Mark complete** later, or click **Completed** to undo. To skip the reminder, enable **Settings → Playback → Mark complete when I open in PotPlayer**. Only the selected lesson is completed on launch. Seeking or moving through the playlist does not count as a launch.
+- PotPlayer is the default. Opening a video starts the detected player automatically. Turn this off under **Settings → Playback → Start PotPlayer automatically** if you prefer to set up a queue first. For a queue, select Module or Course and choose **Open in PotPlayer**. Queues start at the selected lecture. **Settings** shows the detected executable. A manual path must name a signed Kakao or Daum PotPlayer executable. Leave it empty to use registry detection.
+- In PotPlayer, use **Alt + H** to show or hide subtitles. PotPlayer manages its own speed and subtitle settings. In browser playback, use **CC** or **C** when a caption track is available. The app remembers your preference and playback speed, including **1.75×**.
+- When you choose **Open in PotPlayer** for an unfinished lesson, CourseShelf waits for **Not yet** or **I’ve completed**. Choose **Not yet** to use transcripts or take notes while watching. Use **Mark complete** later, or click **Completed** to undo. To skip the reminder, enable **Settings → Playback → Mark complete when I open in PotPlayer**. Only an explicit click on **Open in PotPlayer** triggers the reminder or the automatic completion preference. Seeking or moving through the playlist does not count as a launch.
 - Scroll the transcript to pause automatic scrolling. Search shows the number of matching lines. Choose **Live** to clear the search and follow playback again.
 - Keep the study tab visible beside PotPlayer. Clicking transcript times, timestamped notes or bookmarks requests a seek. The browser alternative uses native video controls, including fullscreen and picture-in-picture where supported. Choose the preferred default in Settings. Use **Files** to read PDF attachments or save copies of other files for their associated applications.
-- Press **/** to search, **F** for focus, **N** for a note, **Alt + arrows** for lessons, **Space** to toggle browser playback and **arrows** to skip. Shortcuts apply outside form controls and the reading frame. Drag the left edge of the tools panel to resize it. Click a diagram to enlarge it.
+- When a video ends, **Next** opens the following lesson, **Cancel** leaves you on the current lesson and **Curriculum** brings its highlighted row into view. Next is disabled at the end of the course. To keep consecutive browser videos playing continuously, use **Settings → Playback → Skip the completion dialog**. PotPlayer queues advance under PotPlayer’s control. The companion detects an ending when that same file stops after playback near its end. If the player closes or moves to another file, use **Mark complete** as needed.
+- Drag the divider beside the tools panel to resize it. Double-click to reset, or focus the divider and use the left and right arrows. Click a diagram to enlarge it.
+
+### Windows shortcuts
+
+| Keys | Action |
+| --- | --- |
+| **K** | Expand the curriculum and focus the current lesson |
+| **Alt + Left / Right** | Previous or next lesson |
+| **Escape** | Close the active dialog where allowed, or return from study |
+| **/** | Focus search, or search the visible transcript |
+| **F**, **T** | Toggle focus mode, or go to the transcript |
+| **B**, **N**, **M** | Bookmark, add a note, or toggle completion |
+| **Space**, **Left / Right**, **C** | Play or pause, skip, or toggle captions in browser playback |
+
+Shortcuts work outside text fields and selectors. Space activates a focused button. The PotPlayer reminder requires a choice.
+
+### Notes and progress
 - Notes save on edit. Export Markdown from Notes. Roadmaps reference the same indexed lessons. Add courses, modules or lessons with phase and section labels, drag entries to reorder and set their status. Required entries and those explicitly completed count toward the percentage. Optional and skipped entries are excluded. The first path appears on Home.
 - Progress uses your completion choice, the optional launch setting or observed playback end. Study time estimates visible playback from advancing samples and counts reading for a short period after interaction. Time outside the browser session, hidden tabs and paused playback are excluded. Manual completion is available for every lesson.
 
