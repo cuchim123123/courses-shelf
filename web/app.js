@@ -155,6 +155,10 @@ function render() {
   theme();
   if (page === "Study") return study();
   if (media) {
+    if (current && media.currentTime > 0) {
+      prog(current).time = media.currentTime;
+      save(0);
+    }
     media.pause();
     media.removeAttribute("src");
     media.load();
@@ -241,7 +245,7 @@ function home() {
   const finished = c.lessons.every(done);
   let next =
     l && !done(l) ? l : c.lessons.find((x) => !done(x)) || c.lessons[0];
-  return `<div class="hero">${art()}<div><small>${finished ? "Course completed" : l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><div class="resume-progress">Lesson ${c.lessons.indexOf(next) + 1} of ${c.lessons.length} · ${pct(c.lessons)}% complete${bar(pct(c.lessons))}</div><p>${esc(next.name)} ${!done(next) && prog(next).time ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, finished ? "Review course" : l && l !== next ? "Next lesson" : l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
+  return `<div class="hero">${art()}<div><small>${finished ? "Course completed" : l ? "Continue learning" : "Start learning"}</small><h2>${esc(c.name)}</h2><div class="resume-progress">Lesson ${c.lessons.indexOf(next) + 1} of ${c.lessons.length} · ${pct(c.lessons)}% complete${bar(pct(c.lessons))}</div><p>${esc(next.name)} ${resumeTime(next) ? " · " + clock(prog(next).time) : ""}</p>${btn("open:" + next.id, finished ? "Review course" : l && l !== next ? "Next lesson" : l ? "Resume lesson" : "Start first lesson", "play", "primary")} ${btn("course:" + c.id, "Curriculum", "list")}</div></div>
 ${numbers()}${state.paths.length ? pathCard(state.paths[0], true) : ""}<div class="row"><h2>${studied.length ? "Recently studied" : "From your library"}</h2>${btn("page:Library", courses.length === 1 ? "Library" : "All " + courses.length + " courses", "arrow-right")}</div><div class="grid">${(studied.length ? studied : recentList).slice(0, 3).map(card).join("")}</div>`;
 }
 function numbers() {
@@ -425,6 +429,11 @@ function showCurriculum() {
   centerLesson($(".workspace .outline"), true);
   save();
 }
+// Explicit seeks bypass this fallback, including bookmarks near the end.
+function resumeTime(l, duration = l.duration) {
+  const time = prog(l).time || 0;
+  return done(l) || (duration > 0 && time >= duration - 1.5) ? 0 : time;
+}
 function videoEnded(l) {
   if (current !== l || endBox?.open) return;
   prog(l).done = true;
@@ -445,6 +454,7 @@ function videoEnded(l) {
   icons();
   const [go, list, cancel] = box.querySelectorAll("button");
   go.disabled = !next;
+  (next ? go : list).autofocus = true;
   box.onclose = () => {
     box.remove();
     if (endBox === box) endBox = null;
@@ -470,6 +480,10 @@ function showPendingEnd() {
 function installGrip() {
   const grip = $("#grip"),
     side = $(".side");
+  grip.setAttribute(
+    "aria-valuenow",
+    Math.round((100 * side.offsetWidth) / innerWidth),
+  );
   function resize(width) {
     const max = Math.max(
       275,
@@ -629,13 +643,13 @@ ${
 <div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for playback in PotPlayer</p><small>In PotPlayer, press Alt+H to show or hide subtitles.</small>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
 <div class="row wrap lesson-actions">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
 <div id="companion"></div></div>
-<div class="side" style="width:${p.sideRatio ? Math.min(0.55, +p.sideRatio) * 100 + "vw" : (+p.side || 355) + "px"}"><div id="grip" role="separator" aria-label="Resize study panel" aria-orientation="vertical" tabindex="0"></div><div class="row tabs">${phone && isVideo ? btn("tab:Curriculum", "Course", "", "course-tab", "Curriculum") : ""}${(phone && (!isVideo || !chosen) ? ["Notes", "Files"] : ["Transcript", "Notes", "Files"]).map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
+<div class="side" style="width:${p.sideRatio ? Math.min(0.55, +p.sideRatio) * 100 + "vw" : (+p.side || 355) + "px"}"><div id="grip" role="separator" aria-label="Resize study panel" aria-orientation="vertical" tabindex="0"></div><div class="row tabs">${phone && isVideo ? btn("tab:Curriculum", "Course", "", "course-tab", "Curriculum") : ""}${(!isVideo || !chosen || pot ? ["Notes", "Files"] : ["Transcript", "Notes", "Files"]).map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
   icons();
   if (!phone) {
     installGrip();
     centerLesson($(".workspace .outline"));
   }
-  if (!isVideo || (phone && !chosen)) tab = "Notes";
+  if (!isVideo || !chosen) tab = "Notes";
   else tab = "Transcript";
   if (pot) tab = "Notes";
   if (phone && split && isVideo) tab = "Curriculum";
@@ -658,7 +672,7 @@ ${
     };
     v.onloadedmetadata = () => {
       if (media !== v) return;
-      v.currentTime = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
+      v.currentTime = seekAfter ?? resumeTime(l, v.duration);
       seekAfter = undefined;
       lastTime = v.currentTime;
     };
@@ -689,7 +703,7 @@ ${
   if (!isVideo) await reading(l);
   if (chosen && current === l) await captions(l);
   if (phone && isVideo && current === l) {
-    const time = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
+    const time = seekAfter ?? resumeTime(l);
     native = phone.status = {
       id: l.id,
       time,
@@ -710,7 +724,7 @@ ${
     });
   }
   if (pot && (startPot || seekAfter != null) && current === l) {
-    let t = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
+    let t = seekAfter ?? resumeTime(l);
     seekAfter = undefined;
     launch(t);
   }
@@ -1529,7 +1543,7 @@ document.onclick = async (e) => {
       save();
       return study();
     case "play":
-      return launch(done(current) ? 0 : prog(current).time || 0, true);
+      return launch(resumeTime(current), true);
     case "seek":
       return seek(+id);
     case "rewind":
@@ -1776,6 +1790,11 @@ document.onkeydown = (e) => {
     if (e.key === "/" && $("#cueFind")) {
       e.preventDefault();
       $("#cueFind").select();
+      return;
+    }
+    if (action === "tab:Transcript" && mode === "PotPlayer") {
+      e.preventDefault();
+      $("#cueFind")?.focus();
       return;
     }
     if (action && (!document.fullscreenElement || action === "cc")) {

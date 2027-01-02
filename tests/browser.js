@@ -97,6 +97,7 @@ try {
   await shot("native");
   if (lib.detected && lib.state.prefs.autoPot !== false)
     assert.equal(launches, 1);
+  await p.locator("#grip").dblclick();
   const grip = await p.locator("#grip").boundingBox();
   await p.mouse.move(grip.x + 4, grip.y + 90);
   await p.mouse.down();

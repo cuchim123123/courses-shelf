@@ -179,7 +179,31 @@ try {
   await click("back");
   await page.locator(".course-done").waitFor();
   await click("course:c");
-  await page.getByRole("button", { name: "Review course" }).waitFor();
+  await page
+    .locator("dialog[open]")
+    .getByRole("button", { name: "Review course" })
+    .waitFor();
+  assert.ok(await page.locator(".hero").isVisible(), "Back restored Home");
+  await click("open:l0");
+  native = { state: "2", id: "l0", time: 59.3, duration: 60 };
+  await page.waitForTimeout(1200);
+  native = { state: "closed" };
+  await page.waitForTimeout(1100);
+  assert.equal(await page.locator("dialog.ended").count(), 0);
+  native = { state: "2", id: "l0", time: 59.4, duration: 60 };
+  await page.waitForTimeout(1100);
+  native = { state: "1", id: "l0", time: 59.4, duration: 60 };
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator("dialog.ended").count(), 0);
+  native = { state: "2", id: "l0", time: 59.7, duration: 60 };
+  await page.waitForTimeout(1200);
+  native = { state: "0", id: "l0", time: 0, duration: 60 };
+  await page.locator("dialog.ended[open]").waitFor();
+  await click("end-next");
+  assert.equal(
+    await page.locator(".study .lesson h2").textContent(),
+    "The first example",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Manual, undo, seek, failed and successful launch, queue isolation, reload, module and course checks passed",

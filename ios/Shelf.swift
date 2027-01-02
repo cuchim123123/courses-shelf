@@ -213,6 +213,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
   playerVC.didMove(toParent:self)
   playerVC.view.isHidden = true
   playerVC.delegate = self
+  playerVC.exitsFullScreenWhenPlaybackEnds = true
   playerVC.allowsPictureInPicturePlayback = true
   playerVC.canStartPictureInPictureAutomaticallyFromInline = true
   label.numberOfLines = 3
