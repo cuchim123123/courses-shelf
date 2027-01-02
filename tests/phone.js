@@ -24,6 +24,7 @@ try {
       messageHandlers: {
         shelf: {
           async postMessage(b) {
+            if (b.op === "video") window.lastVideo = b;
             switch (b.op) {
               case "scan":
                 return {
@@ -41,7 +42,7 @@ try {
                     {
                       path: "Examples/10@Final/doc.html",
                       size: 10,
-                      text: '<h1>Testing local images</h1><img src="a%20%22b%22.png">',
+                      text: '<h1 style="color:#eee;background:white">Testing local images</h1><img src="a%20%22b%22.png">',
                     },
                     { path: "Examples/10@Final/a _b_.png", size: 10 },
                   ],
@@ -133,16 +134,34 @@ try {
   await p.locator(".cues").dispatchEvent("touchmove");
   await click("follow");
   assert.equal(await p.locator("#cueFind").inputValue(), "");
-  await p.evaluate(() =>
-    window.playback({
-      ...window.phone.status,
-      kind: "ended",
-      state: "1",
-      time: 80,
-    }),
-  );
-  assert.equal(await p.locator(".up-next").textContent(), "Up next · doc");
-  await p.locator(".up-next").click();
+  assert.ok(await p.evaluate(() => window.lastVideo.play));
+  await p.selectOption("#speed", { label: "1.75×" });
+  await p.setViewportSize({ width: 372, height: 393 });
+  await p.evaluate(() => window.shelfSplit(true));
+  await shot("split");
+  assert.ok(await p.locator(".workspace .outline .selected").isVisible());
+  await click("tab:Transcript");
+  const finish = () =>
+    p.evaluate(() =>
+      window.playback({
+        ...window.phone.status,
+        kind: "ended",
+        state: "1",
+        time: 80,
+      }),
+    );
+  await finish();
+  await shot("end");
+  await click("end-cancel");
+  await p.waitForSelector("dialog.ended", { state: "detached" });
+  assert.ok(await p.locator(".cues").isVisible());
+  await finish();
+  await click("end-list");
+  await p.waitForSelector("dialog.ended", { state: "detached" });
+  assert.ok(await p.locator(".workspace .outline .selected").isVisible());
+  await p.evaluate(() => window.shelfSplit(false));
+  await finish();
+  await click("end-next");
   await p.waitForSelector("iframe", { timeout: 3000 });
   await click("back");
   assert.equal(await p.locator(".hero").count(), 1);
@@ -152,6 +171,23 @@ try {
   await shot("library");
   await p.locator("#find").fill("Examples");
   assert.equal(await p.locator("#cards .info").count(), 1);
+  await click("page:Home");
+  await p.locator('.hero [data-do^="open:"]').click();
+  const heading = p.frameLocator("iframe").locator("h1");
+  await heading.waitFor({ timeout: 3000 });
+  assert.equal(
+    await heading.evaluate((el) => getComputedStyle(el).color),
+    "rgb(235, 244, 238)",
+  );
+  assert.equal(
+    await heading.evaluate(
+      (el) => getComputedStyle(el.ownerDocument.body).backgroundColor,
+    ),
+    "rgb(25, 38, 36)",
+  );
+  await shot("darkRead");
+  await p.evaluate(() => window.shelfBack());
+  assert.ok(await p.locator(".hero").isVisible());
   console.log(
     "Bundled mobile UI passed synthetic bridge, reading, profile and phone navigation checks",
   );

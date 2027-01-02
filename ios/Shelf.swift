@@ -123,6 +123,61 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
  var pip = false
  var resume = false
  var simulate = false
+ let divider = UIView()
+ let handle = UIView()
+ var splitMode = false
+ var landscapeShare = CGFloat(UserDefaults.standard.double(forKey:"landscapeShare"))
+ var portraitShare = CGFloat(UserDefaults.standard.double(forKey:"portraitShare"))
+ var dragStart:CGFloat = 0
+ @objc func resetPane(){
+  if splitMode {landscapeShare = 0;UserDefaults.standard.removeObject(forKey:"landscapeShare")}
+  else {portraitShare = 0;UserDefaults.standard.removeObject(forKey:"portraitShare")}
+  view.setNeedsLayout()
+ }
+ @objc func resizePane(_ gesture:UIPanGestureRecognizer){
+  let box = view.safeAreaLayoutGuide.layoutFrame
+  if gesture.state == .began {dragStart = splitMode ? web.frame.width : playerVC.view.frame.height}
+  let offset = gesture.translation(in:view)
+  if splitMode {
+   landscapeShare = max(320,min(box.width-240,dragStart-offset.x))/box.width
+  } else {
+   portraitShare = max(130,min(box.height-300,dragStart+offset.y))/box.height
+  }
+  if gesture.state == .ended {
+   UserDefaults.standard.set(Double(landscapeShare),forKey:"landscapeShare")
+   UserDefaults.standard.set(Double(portraitShare),forKey:"portraitShare")
+  }
+  view.setNeedsLayout()
+ }
+ @objc func edgeBack(_ gesture:UIScreenEdgePanGestureRecognizer){
+  if gesture.state == .ended && gesture.translation(in:view).x > 62 {
+   web.evaluateJavaScript("window.shelfBack?.()",completionHandler:nil)
+  }
+ }
+ func layoutPlayer(_ box:CGRect){
+  let split = !active.isEmpty && box.width > box.height && box.width >= 620
+  if splitMode != split {
+   splitMode = split
+   web.callAsyncJavaScript("window.shelfSplit?.(split)",arguments:["split":split],in:nil,in:.page,completionHandler:nil)
+  }
+  divider.isHidden = active.isEmpty
+  let gap:CGFloat = active.isEmpty ? 0 : 22
+  if split {
+   let pane = max(320,min(box.width-240,round(box.width * (landscapeShare > 0 ? landscapeShare : 0.46))))
+   let x = box.maxX-pane-gap
+   if playerVC.view.superview === view {playerVC.view.frame = CGRect(x:box.minX,y:box.minY,width:x-box.minX,height:box.height)}
+   web.frame = CGRect(x:box.maxX-pane,y:box.minY,width:pane,height:box.height)
+   divider.frame = CGRect(x:x,y:box.minY,width:gap,height:box.height)
+   handle.frame = CGRect(x:9,y:box.height/2-24,width:4,height:48)
+  } else {
+   let proposed = portraitShare > 0 ? box.height*portraitShare : box.width*9/16
+   let h = active.isEmpty ? 0 : max(110,min(box.height-300,proposed))
+   if playerVC.view.superview === view {playerVC.view.frame = CGRect(x:box.minX,y:box.minY,width:box.width,height:h)}
+   web.frame = CGRect(x:box.minX,y:box.minY+h+gap,width:box.width,height:max(0,box.height-h-gap))
+   divider.frame = CGRect(x:box.minX,y:box.minY+h,width:box.width,height:gap)
+   handle.frame = CGRect(x:box.width/2-24,y:9,width:48,height:4)
+  }
+ }
 
  override func viewDidLoad(){
   super.viewDidLoad()
@@ -136,6 +191,23 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
   web.scrollView.contentInsetAdjustmentBehavior = .never
   web.scrollView.bounces = false
   view.addSubview(web)
+  view.addSubview(divider)
+  divider.backgroundColor = .secondarySystemBackground
+  divider.isAccessibilityElement = true
+  divider.accessibilityLabel = "Video size"
+  divider.accessibilityHint = "Double tap to restore the default layout"
+  divider.accessibilityTraits = .button
+  let reset = UITapGestureRecognizer(target:self,action:#selector(resetPane))
+  reset.numberOfTapsRequired = 2
+  divider.addGestureRecognizer(reset)
+  divider.addSubview(handle)
+  handle.backgroundColor = .secondaryLabel
+  handle.layer.cornerRadius = 2
+  divider.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(resizePane(_:))))
+  let edge = UIScreenEdgePanGestureRecognizer(target:self,action:#selector(edgeBack(_:)))
+  edge.edges = .left
+  view.addGestureRecognizer(edge)
+  web.scrollView.panGestureRecognizer.require(toFail:edge)
   addChild(playerVC)
   view.addSubview(playerVC.view)
   playerVC.didMove(toParent:self)
@@ -168,17 +240,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
  override func viewDidLayoutSubviews(){
   super.viewDidLayoutSubviews()
   let box = view.safeAreaLayoutGuide.layoutFrame
-  if !active.isEmpty && box.width > box.height && box.width >= 620 {
-   let pane = max(320, min(420, floor(box.width * 0.46)))
-   if playerVC.view.superview === view {
-    playerVC.view.frame = CGRect(x:box.minX,y:box.minY,width:box.width-pane,height:box.height)
-   }
-   web.frame = CGRect(x:box.maxX-pane,y:box.minY,width:pane,height:box.height)
-   return
-  }
-  let h = active.isEmpty ? 0 : min(box.width*9/16,box.height*0.43)
-  if playerVC.view.superview === view {playerVC.view.frame = CGRect(x:box.minX,y:box.minY,width:box.width,height:h)}
-  web.frame = CGRect(x:box.minX,y:box.minY+h,width:box.width,height:max(0,box.height-h))
+  layoutPlayer(box)
  }
  func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
   let url = action.request.url
@@ -284,6 +346,12 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
     guard ["mp4","m4v","mov","mp3","wav"].contains(url.pathExtension.lowercased()),let id = b["id"] as? String else {throw Failure.invalid}
     start(url,id,b)
    case "seek":seek(b["time"] as? Double ?? 0)
+   case "theme":
+    overrideUserInterfaceStyle = b["dark"] as? Bool == true ? .dark : .light
+    view.backgroundColor = .systemBackground
+    web.isOpaque = false
+    web.backgroundColor = .systemBackground
+   case "pause":player?.pause()
    case "captions":
     captions = b["captions"] as? [JSON] ?? []
     snapshot()
@@ -305,6 +373,7 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
  func start(_ url:URL,_ id:String,_ b:JSON){
   stop()
   active = id
+  resume = false
   skip = b["skip"] as? Double ?? 10
   captions = b["captions"] as? [JSON] ?? []
   label.textColor = b["yellow"] as? Bool == true ? .yellow : .white
@@ -325,11 +394,15 @@ class Shelf:UIViewController,WKScriptMessageHandlerWithReply,UIDocumentPickerDel
   endObserver = NotificationCenter.default.addObserver(forName:.AVPlayerItemDidPlayToEndTime,object:v.currentItem,queue:.main){[weak self] _ in self?.event("ended")}
   let time = b["time"] as? Double ?? 0
   v.seek(to:CMTime(seconds:time,preferredTimescale:600),toleranceBefore:.zero,toleranceAfter:.zero){[weak self] success in
-   if success && b["play"] as? Bool == true { v.play() }
-   DispatchQueue.main.async {self?.snapshot()}
+   DispatchQueue.main.async {
+    guard let self = self, self.player === v else {return}
+    if success && b["play"] as? Bool == true && UIApplication.shared.applicationState != .background { v.play() }
+    self.snapshot()
+   }
   }
  }
  func stop(){
+  resume = false
   statusObservation = nil
   if let observer = observer {player?.removeTimeObserver(observer);self.observer = nil}
   if let endObserver = endObserver {NotificationCenter.default.removeObserver(endObserver);self.endObserver = nil}

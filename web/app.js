@@ -136,6 +136,7 @@ function highlightNotes() {
 function modal(title, body) {
   dialog.innerHTML = `<div class="row"><h2>${esc(title)}</h2>${btn("close", "", "x", "", "Close")}</div>${body}`;
   dialog.showModal();
+  dialog.scrollTop = 0;
   icons();
 }
 const pages = [
@@ -147,6 +148,7 @@ const pages = [
   ["Activity", "chart-no-axes-column"],
 ];
 function theme() {
+  if (phone) phone.call("theme", { dark: p.theme === "Dark" });
   document.documentElement.dataset.theme = p.theme || "Light";
 }
 function render() {
@@ -355,7 +357,7 @@ function curriculum(c) {
       const count = list.filter(done).length;
       return `<details class="module${count === list.length ? " finished" : ""}" ${list.includes(target) ? "open" : ""}>
    <summary>${icon("chevron-right")}<span class="module-title">${i + 1}. ${esc(m)}</span>${moduleProgress(count, list.length)}</summary>
-   ${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<small>${esc(l.section)}</small>` : "") + lessonButton(l)).join("")}</details>`;
+   ${list.map((l, j) => (l.section && l.section !== list[j - 1]?.section ? `<h4 class="subsection">${esc(l.section)}</h4>` : "") + lessonButton(l)).join("")}</details>`;
     })
     .join("");
 }
@@ -378,7 +380,184 @@ let originPage = "Library",
   originY = 0,
   cueQuery = "",
   cueScroll = 0;
-function openLesson(l, time) {
+
+let split = false,
+  endBox,
+  pendingEnd,
+  autoPot = false,
+  potTail = false;
+function centerLesson(root, focus = false) {
+  const row = root?.querySelector(".lesson-link.selected");
+  if (!row) return;
+  row.closest("details").open = true;
+  if (focus) row.focus({ preventScroll: true });
+  const scroller = row.closest(".outline");
+  if (scroller.clientHeight && scroller.scrollHeight > scroller.clientHeight) {
+    const bounds = row.getBoundingClientRect();
+    const top =
+      bounds.top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    scroller.scrollTop =
+      top < scroller.clientHeight - bounds.height - 6
+        ? 0
+        : top - Math.max(0, (scroller.clientHeight - bounds.height) / 2);
+  } else row.scrollIntoView({ block: "nearest" });
+}
+function showCurriculum() {
+  if (phone && split && current.kind === "Video") {
+    tab = "Curriculum";
+    panel();
+    return;
+  }
+  if (phone) {
+    modal(
+      course.name,
+      '<div class="outline course-sheet">' +
+        courseProgress(course) +
+        curriculum(course) +
+        "</div>",
+    );
+    centerLesson(dialog);
+    return;
+  }
+  p.focus = false;
+  p.collapse = false;
+  $(".study").classList.remove("collapsed", "focus");
+  centerLesson($(".workspace .outline"), true);
+  save();
+}
+function videoEnded(l) {
+  if (current !== l || endBox?.open) return;
+  prog(l).done = true;
+  save(0);
+  completion();
+  if (launchPrompt || dialog.open) {
+    pendingEnd = l;
+    return;
+  }
+  if (p.autoplay && neighbor(1)?.kind === "Video" && mode !== "PotPlayer")
+    return openLesson(neighbor(1));
+  const box = (endBox = document.createElement("dialog"));
+  const next = neighbor(1);
+  box.className = "ended";
+  box.setAttribute("aria-labelledby", "end-heading");
+  box.innerHTML = `<small>${icon("circle-check")} Lesson completed</small><h2 id="end-heading">${esc(l.name)}</h2><p>${next ? "Up next · " + esc(next.name) : course.lessons.every(done) ? "Course completed" : "Last lesson in this course"}</p><div>${btn("end-next", "Next", "arrow-right", "primary")}${btn("end-list", "Curriculum", "list")}${btn("end-cancel", "Cancel")}</div>`;
+  document.body.append(box);
+  icons();
+  const [go, list, cancel] = box.querySelectorAll("button");
+  go.disabled = !next;
+  box.onclose = () => {
+    box.remove();
+    if (endBox === box) endBox = null;
+  };
+  go.onclick = () => {
+    box.close();
+    if (current === l && next) openLesson(next);
+  };
+  cancel.onclick = () => box.close();
+  list.onclick = () => {
+    box.close();
+    if (current === l) showCurriculum();
+  };
+  box.showModal();
+}
+function showPendingEnd() {
+  if (pendingEnd && !dialog.open && !launchPrompt) {
+    const l = pendingEnd;
+    pendingEnd = null;
+    if (current === l && done(l)) videoEnded(l);
+  }
+}
+function installGrip() {
+  const grip = $("#grip"),
+    side = $(".side");
+  function resize(width) {
+    const max = Math.max(
+      275,
+      Math.min(
+        innerWidth * 0.55,
+        innerWidth - 380 - ($(".workspace .outline")?.offsetWidth || 0),
+      ),
+    );
+    const px = Math.round(Math.min(max, Math.max(275, width)));
+    p.sideRatio = px / innerWidth;
+    p.side = px;
+    side.style.width = 100 * p.sideRatio + "vw";
+    grip.setAttribute("aria-valuenow", Math.round(100 * p.sideRatio));
+  }
+  grip.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    grip.setPointerCapture(e.pointerId);
+    const start = e.clientX,
+      initial = side.offsetWidth;
+    grip.onpointermove = (x) => resize(initial + start - x.clientX);
+    grip.onlostpointercapture = () => {
+      grip.onpointermove = null;
+      save();
+    };
+  };
+  grip.ondblclick = () => {
+    resize(355);
+    save();
+  };
+  grip.onkeydown = (e) => {
+    if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resize(side.offsetWidth + (e.key === "ArrowLeft" ? 24 : -24));
+    save();
+  };
+}
+if (phone) {
+  window.shelfSplit = (value) => {
+    split = value;
+    document.documentElement.classList.toggle("split", split);
+    if (current?.kind !== "Video") return;
+    tab = split ? "Curriculum" : chosen ? "Transcript" : "Notes";
+    panel();
+  };
+  window.shelfBack = () => {
+    if (endBox?.open) return endBox.close();
+    if (dialog.open) return dialog.close();
+    if (current) return $('[data-do="back"]').click();
+    if (page !== "Home") $('[data-do="page:Home"]')?.click();
+  };
+  let swipe;
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      const d = e.target.closest("dialog[open]");
+      const t = e.touches[0];
+      swipe =
+        d &&
+        e.touches.length === 1 &&
+        !e.target.closest("button,input,textarea,select") &&
+        t.clientY - d.getBoundingClientRect().top < 68 &&
+        d.scrollTop <= 0
+          ? { d, x: t.clientX, y: t.clientY }
+          : null;
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (!swipe) return;
+      const { d, x, y } = swipe;
+      swipe = null;
+      const t = e.changedTouches[0];
+      if (t.clientY - y > 60 && Math.abs(t.clientX - x) < 35 && d.open)
+        d.close();
+    },
+    { passive: true },
+  );
+  document.addEventListener("touchcancel", () => (swipe = null));
+}
+
+function openLesson(l, time, fromPlayer = false) {
+  pendingEnd = null;
+  potTail = false;
+  autoPot =
+    !phone && !fromPlayer && p.autoPot !== false && !!(p.exe || detected);
   if (media && current && media.currentTime > 0) {
     prog(current).time = media.currentTime;
     save();
@@ -394,10 +573,10 @@ function openLesson(l, time) {
   cueScroll = 0;
   follow = true;
   current = l;
-  deferredLesson = null;
   course = parent(l.course);
+  const pageWasStudy = page === "Study";
   page = "Study";
-  mode = phone ? "iPhone" : p.player || "PotPlayer";
+  mode = phone ? "iPhone" : pageWasStudy ? mode : p.player || "PotPlayer";
   chosen = l.subs.find((s) => s.lang === p.lang) || l.subs[0];
   seekAfter = time;
   state.progress[l.id] = { ...prog(l), at: Date.now() };
@@ -410,6 +589,8 @@ async function study() {
     media.removeAttribute("src");
     media.load();
   }
+  const startPot = autoPot;
+  autoPot = false;
   let l = current,
     isVideo = l.kind === "Video",
     pot = isVideo && mode === "PotPlayer";
@@ -421,7 +602,7 @@ async function study() {
   lastInput = 0;
   openedAt = Date.now();
   app.innerHTML = `<div class="study ${isVideo ? "video-study" : "reading-study"} ${!phone && p.focus ? "focus" : ""} ${phone || p.collapse ? "collapsed" : ""} ${pot ? "companion" : ""}">
-<header>${btn("back", "", "arrow-left", "", phone ? "Back to " + originPage : "Library") + btn("collapse", "", phone ? "list" : "panel-left", "", phone ? "Curriculum" : "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + completionButton(l)}</header>
+<header>${btn("back", "", "arrow-left", "", "Back to " + originPage) + btn("collapse", "", phone ? "list" : "panel-left", "", phone ? "Curriculum" : "Toggle curriculum")}<b>${esc(course.name)}</b>${btn("focus", "", "maximize", "", "Focus mode (F)") + btn("prev", "", "chevron-left", "", "Previous (Alt + Left)") + btn("next", "", "chevron-right", "", "Next (Alt + Right)") + completionButton(l)}</header>
 <div class="workspace"><div class="outline">${courseProgress(course)}${curriculum(course)}</div>
 <div class="lesson"><small>${phone ? "Lesson " + (course.lessons.indexOf(l) + 1) + " of " + course.lessons.length + " · " : ""}${esc(l.module)}${phone ? "" : " / " + esc(l.kind)}</small><h2>${esc(l.name)}</h2>
 ${
@@ -442,33 +623,23 @@ ${
               chosen.lang,
             )}</select>`
           : ""
-      }${phone ? (chosen ? captionButton() : "") + btn("bookmark", "", "bookmark", "", "Bookmark") + btn("newnote", "", "pen-line", "", "Add note") : ""}</div>`
+      }${chosen && !pot ? captionButton() : ""}${phone ? btn("bookmark", "", "bookmark", "", "Bookmark") + btn("newnote", "", "pen-line", "", "Add note") : ""}</div>`
     : `<div class="row">${btn("smaller", "A−") + btn("larger", "A+") + btn("width", "Reading width", "move-horizontal")}</div>`
 }
-<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for playback in PotPlayer</p>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
+<div id="content">${pot ? `<div class="native"><div class="row">${btn("play", "Open in PotPlayer", "play", "primary")}<strong id="position">${clock(prog(l).time)}</strong></div><p id="signal">Waiting for playback in PotPlayer</p><small>In PotPlayer, press Alt+H to show or hide subtitles.</small>${bar(0)}</div>` : isVideo && !phone ? `<video controls playsinline preload="metadata" src="/file/${l.file.id}"></video>` : ""}</div>
 <div class="row wrap lesson-actions">${btn("bookmark", "Bookmark", "bookmark") + btn("newnote", "Add note", "pen-line")}${isVideo && !pot ? btn("rewind", "−" + (p.skip || 10) + "s") + btn("forward", "+" + (p.skip || 10) + "s") : ""}</div>
 <div id="companion"></div></div>
-<div class="side" style="width:${+p.side || 355}px"><div id="grip"></div><div class="row tabs">${(phone && (!isVideo || !chosen) ? ["Notes", "Files"] : ["Transcript", "Notes", "Files"]).map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
+<div class="side" style="width:${p.sideRatio ? Math.min(0.55, +p.sideRatio) * 100 + "vw" : (+p.side || 355) + "px"}"><div id="grip" role="separator" aria-label="Resize study panel" aria-orientation="vertical" tabindex="0"></div><div class="row tabs">${phone && isVideo ? btn("tab:Curriculum", "Course", "", "course-tab", "Curriculum") : ""}${(phone && (!isVideo || !chosen) ? ["Notes", "Files"] : ["Transcript", "Notes", "Files"]).map((t) => btn("tab:" + t, t)).join("")}</div><div id="panel"></div></div></div></div>`;
   icons();
-  $(".outline .selected")?.scrollIntoView({ block: "nearest" });
-  $("#grip").onpointerdown = (e) => {
-    e.target.setPointerCapture(e.pointerId);
-    e.target.onpointermove = (x) => {
-      p.side = Math.min(
-        innerWidth * 0.55,
-        Math.max(275, innerWidth - x.clientX),
-      );
-      $(".side").style.width = p.side + "px";
-    };
-    e.target.onpointerup = () => {
-      e.target.onpointermove = null;
-      save();
-    };
-  };
+  if (!phone) {
+    installGrip();
+    centerLesson($(".workspace .outline"));
+  }
   if (!isVideo || (phone && !chosen)) tab = "Notes";
   else tab = "Transcript";
   if (pot) tab = "Notes";
-  if (phone) {
+  if (phone && split && isVideo) tab = "Curriculum";
+  {
     $(".study [data-do=prev]").disabled = !neighbor(-1);
     $(".study [data-do=next]").disabled = !neighbor(1);
     window.scrollTo(0, 0);
@@ -486,20 +657,26 @@ ${
       save();
     };
     v.onloadedmetadata = () => {
+      if (media !== v) return;
       v.currentTime = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
       seekAfter = undefined;
       lastTime = v.currentTime;
     };
-    v.onended = () => {
-      prog(l).done = true;
-      save();
-      if (p.autoplay && neighbor(1)?.kind === "Video") {
-        openLesson(neighbor(1));
-        media?.play().catch(() => toast("Press play to continue"));
-      } else completion();
+    v.onended = async () => {
+      if (document.fullscreenElement)
+        await document.exitFullscreen().catch(() => {});
+      if (media === v) videoEnded(l);
     };
+    if (native.id === l.id && native.state === "2")
+      toast("Pause PotPlayer before starting browser playback");
+    else
+      v.play().catch(() => {
+        if (media === v && v.paused) toast("Press play to continue");
+      });
     v.onerror = () => toast("Browser cannot play this file. Try PotPlayer.");
-    v.ontimeupdate = () => highlight(v.currentTime);
+    v.ontimeupdate = () => {
+      if (media === v) highlight(v.currentTime);
+    };
     document.documentElement.style.setProperty(
       "--caption",
       (+p.caption || 20) + "px",
@@ -519,8 +696,7 @@ ${
       state: "1",
       duration: l.duration || 0,
     };
-    const play = phone.auto || seekAfter != null;
-    phone.auto = false;
+    const play = true;
     seekAfter = undefined;
     await phone.resource("video", l.file.id, {
       id: l.id,
@@ -533,8 +709,8 @@ ${
       captions: p.captions === false ? [] : tracks,
     });
   }
-  if (pot && seekAfter != null && current === l) {
-    let t = seekAfter;
+  if (pot && (startPot || seekAfter != null) && current === l) {
+    let t = seekAfter ?? (done(l) ? 0 : prog(l).time || 0);
     seekAfter = undefined;
     launch(t);
   }
@@ -549,6 +725,11 @@ function captionButton() {
   );
 }
 function refreshCaptions() {
+  if (!phone) {
+    if (media?.textTracks[0])
+      media.textTracks[0].mode = p.captions === false ? "hidden" : "showing";
+    return;
+  }
   return phone.call("captions", {
     captions: p.captions === false ? [] : tracks,
   });
@@ -560,9 +741,22 @@ async function captions(l) {
   tracks = rows;
   activeCue = -1;
   if (media) {
-    let t = media.addTextTrack("subtitles", s.lang);
+    let t = media.textTracks[0] || media.addTextTrack("subtitles", s.lang);
+    if (t.cues) for (const cue of Array.from(t.cues)) t.removeCue(cue);
     t.mode = p.captions === false ? "hidden" : "showing";
     for (let x of rows) t.addCue(new VTTCue(x.a, x.b, x.v));
+    const owner = media;
+    owner.textTracks.onchange = () => {
+      if (media !== owner || (t.mode === "showing") === (p.captions !== false))
+        return;
+      p.captions = t.mode === "showing";
+      save();
+      const b = $('[data-do="cc"]');
+      if (b) {
+        b.outerHTML = captionButton();
+        icons();
+      }
+    };
   }
   panel();
 }
@@ -680,7 +874,18 @@ async function reading(l) {
       "link",
       "meta",
     ],
-    FORBID_ATTR: ["srcset", "background"],
+    FORBID_ATTR: [
+      "srcset",
+      "background",
+      "bgcolor",
+      "color",
+      "text",
+      "link",
+      "vlink",
+      "alink",
+      "style",
+      "face",
+    ],
   });
   const fragment = document.createElement("template");
   fragment.innerHTML = clean;
@@ -734,9 +939,17 @@ async function reading(l) {
     d.querySelectorAll("img").forEach(
       (n) => (n.onclick = () => n.classList.toggle("zoom")),
     );
+    if (!phone)
+      d.addEventListener("keydown", (e) => {
+        if (
+          !e.defaultPrevented &&
+          ![" ", "ArrowLeft", "ArrowRight"].includes(e.key)
+        )
+          document.onkeydown(e);
+      });
     w.scrollTo(0, prog(l).scroll || 0);
     w.addEventListener("scroll", () => {
-      if (current === l) {
+      if (current === l && frame.isConnected) {
         prog(l).scroll = w.scrollY;
         save(450);
       }
@@ -744,7 +957,9 @@ async function reading(l) {
     for (let ev of ["wheel", "pointerdown", "keydown"])
       d.addEventListener(ev, () => (lastInput = Date.now()));
   };
-  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; form-action 'none'"><link rel="stylesheet" href="/math.css"><link rel="stylesheet" href="/code.css"><style>body{font:${+p.font || 18}px/1.72 Georgia;color:${p.theme === "Dark" ? "#e4ece6" : "#203831"};max-width:${p.wide ? "100%" : "68ch"};margin:1em auto;padding:0 22px 60px}img{max-width:100%;height:auto;cursor:zoom-in}img.zoom{max-width:none;width:160%;cursor:zoom-out}table{border-collapse:collapse}td,th{border:1px solid #82958e;padding:8px}pre{overflow:auto}a{color:#329979}h1,h2,h3{font-family:Segoe UI;line-height:1.3}</style>${clean}`;
+  const theme = getComputedStyle(document.documentElement);
+  const color = (name) => theme.getPropertyValue("--" + name);
+  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; form-action 'none'"><link rel="stylesheet" href="/math.css"><link rel="stylesheet" href="/code.css"><style>html,body{color-scheme:${p.theme === "Dark" ? "dark" : "light"};background:${color("panel")};color:${color("fg")};overflow-wrap:anywhere}body{font:${+p.font || 18}px/1.72 Georgia;max-width:${p.wide ? "100%" : "68ch"};margin:1em auto;padding:0 clamp(12px,3vw,24px) 60px}img{max-width:100%;height:auto;cursor:zoom-in}img.zoom{max-width:none;width:160%;cursor:zoom-out}table{border-collapse:collapse}td,th{border:1px solid #82958e;padding:8px}pre,table,.katex-display{display:block;max-width:100%;overflow:auto}pre,code:not(.hljs),blockquote{color:${color("fg")};background:${color("bg")};border-radius:6px}pre,blockquote{padding:12px;margin:12px 0}blockquote{border-left:4px solid ${color("accent")}}a,a:visited{color:${color("accent")}}h1,h2,h3,h4{font-family:system-ui,sans-serif;line-height:1.3}h1{font-size:1.55em}h2{font-size:1.35em}mark{background:#ffe899;color:#282415}img{background:white;border-radius:5px}</style>${clean}`;
   if (phone)
     frame.srcdoc = frame.srcdoc
       .replaceAll('href="/math.css"', 'href="./math.css"')
@@ -755,9 +970,15 @@ function panel() {
   if (!current) return;
   let l = current;
   $$(".tabs button").forEach((b) =>
-    b.classList.toggle("selected", b.textContent === tab),
+    b.classList.toggle("selected", b.dataset.do === "tab:" + tab),
   );
   if ($(".cues") && !follow) cueScroll = $(".cues").scrollTop;
+  $(".study").classList.toggle("show-course", tab === "Curriculum");
+  if (tab === "Curriculum") {
+    $("#panel").replaceChildren();
+    centerLesson($(".workspace .outline"));
+    return;
+  }
   $("#panel").innerHTML =
     tab === "Notes"
       ? btn("newnote", "Lesson note", "plus") +
@@ -855,7 +1076,6 @@ function position() {
   );
 }
 let launchPrompt = null,
-  deferredLesson = null,
   requestingLaunch = false;
 function askAfterLaunch(l) {
   const box = document.createElement("dialog");
@@ -878,10 +1098,11 @@ function askAfterLaunch(l) {
       prog(l).done = true;
       save(0);
       if (current === l) completion();
-    } else deferredLesson = l.id;
+    }
     box.close();
     box.remove();
     launchPrompt = null;
+    showPendingEnd();
   }
   later.onclick = () => respond(false);
   finish.onclick = () => respond(true);
@@ -903,7 +1124,9 @@ async function launch(time, explicit = false) {
   }
   try {
     if (dirty) await flush();
+    if (current !== l || mode !== "PotPlayer") return;
     await api("play", request);
+    if (current !== l || mode !== "PotPlayer") return;
     if (!explicit || done(l)) return toast("Sent to PotPlayer");
     if (!ask) {
       prog(l).done = true;
@@ -934,7 +1157,17 @@ function completionButton(l) {
   return `<button data-do="complete" class="completion ${finished ? "checked" : "primary"}" aria-pressed="${finished}" title="${finished ? "Mark incomplete" : "Mark complete"}">${icon(finished ? "circle-check" : "check")}${finished ? "Completed" : "Mark complete"}</button>`;
 }
 function completion() {
-  const outline = $("dialog[open] .course-sheet") || $(".workspace .outline");
+  const sheet = $("dialog[open] .course-sheet");
+  if (sheet) updateProgress(sheet);
+  updateProgress($(".workspace .outline"));
+  const button = $(".study .completion");
+  if (!button) return;
+  const focus = document.activeElement === button;
+  button.outerHTML = completionButton(current);
+  if (focus) $(".study .completion").focus({ preventScroll: true });
+  icons();
+}
+function updateProgress(outline) {
   if (!outline) return;
   const row = outline.querySelector('[data-do="open:' + current.id + '"]');
   const group = row.closest("details");
@@ -949,11 +1182,6 @@ function completion() {
     list.length,
   );
   outline.querySelector(".course-progress").outerHTML = courseProgress(course);
-  const button = $(".study .completion");
-  button.outerHTML = completionButton(current);
-  if (focused === button)
-    $(".study .completion").focus({ preventScroll: true });
-  icons();
   if (focused === row)
     outline.querySelector(".selected").focus({ preventScroll: true });
   outline.scrollTop = scroll;
@@ -1076,7 +1304,7 @@ function addItem(r) {
   $("#pick").onchange();
 }
 function settings() {
-  return `<div class="panel"><h2>Playback</h2><div class="desktopOnly"><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label><label><input type="checkbox" data-pref="completeOnLaunch" ${p.completeOnLaunch ? "checked" : ""}> Mark complete when I open in PotPlayer</label><p>Skip the reminder and complete the selected lesson on launch. Seeking or advancing through a playlist won’t trigger this setting.</p></div><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Autoplay consecutive ${phone ? "" : "browser "}videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> ${phone ? "Video" : "Browser"} captions</label></div>
+  return `<div class="panel"><h2>Playback</h2><div class="desktopOnly"><label>Preferred player<select data-pref="player">${opts(["PotPlayer", "Browser"], p.player)}</select></label><label><input type="checkbox" data-pref="autoPot" ${p.autoPot !== false ? "checked" : ""}> Start PotPlayer automatically when opening videos</label><label>PotPlayer executable<input data-pref="exe" value="${esc(p.exe)}" placeholder="${esc(detected || "Browse to PotPlayerMini64.exe")}"></label><label><input type="checkbox" data-pref="completeOnLaunch" ${p.completeOnLaunch ? "checked" : ""}> Mark complete when I open in PotPlayer</label><p>Skip the reminder and complete the selected lesson on launch. Seeking or advancing through a playlist won’t trigger this setting.</p></div><label>Skip seconds<select data-pref="skip">${opts(["5", "10", "15", "30"], p.skip || "10")}</select></label><label>Caption size<select data-pref="caption">${opts(["16", "20", "24", "32"], p.caption || "20")}</select></label><label>Caption color<select data-pref="ink">${opts(["White", "Yellow"], p.ink)}</select></label><label><input type="checkbox" data-pref="autoplay" ${p.autoplay ? "checked" : ""}> Skip the completion dialog between consecutive ${phone ? "" : "browser "}videos</label><label><input type="checkbox" data-pref="captions" ${p.captions !== false ? "checked" : ""}> ${phone ? "Video" : "Browser"} captions</label></div>
 <div class="panel"><h2>Local library</h2>${phone ? btn("choose", "Change folder", "folder-open") + "<p>Keep files downloaded. If permission expires, select the parent folder again in Files.</p>" : ""}<p>${esc(root)} · ${courses.length} courses · ${lessons.length} lessons</p><p>${stats.documents} readings · ${stats.total} image references · ${stats.missing.length} unresolved</p>${[...stats.missing, ...issues, ...lessons.filter((l) => l.kind === "Video" && !l.subs.length).map((l) => "No subtitles · " + l.name)].map((x) => `<p>${esc(x)}</p>`).join("")}${btn("refresh", "Rescan", "refresh-cw")}</div><div class="panel"><h2>Personal data</h2>${btn("backup", "Save backup", "download")}<label>Restore CourseShelf backup<input type="file" id="restore" accept=".json"></label></div>`;
 }
 function download(name, text) {
@@ -1160,6 +1388,7 @@ document.ondrop = (e) => {
   drag = null;
 };
 dialog.onclose = () => {
+  showPendingEnd();
   if (dialog.querySelector(".course-sheet")) {
     dialog.replaceChildren();
     return;
@@ -1261,29 +1490,15 @@ document.onclick = async (e) => {
         ? openLesson(get(n.lesson), n.time)
         : parent(n.course) && outline(parent(n.course));
     case "back":
-      if (phone) {
-        page = originPage;
-        query = originQuery;
-        render();
-        window.scrollTo(0, originY);
-        return;
-      }
-      page = "Library";
-      query = "";
-      break;
+      page = originPage;
+      query = originQuery;
+      render();
+      window.scrollTo(0, originY);
+      return;
     case "collapse":
+      if (phone || p.focus || p.collapse) return showCurriculum();
     case "focus":
-      if (phone) {
-        modal(
-          course.name,
-          '<div class="outline course-sheet">' +
-            courseProgress(course) +
-            curriculum(course) +
-            "</div>",
-        );
-        dialog.querySelector(".selected")?.scrollIntoView({ block: "center" });
-        return;
-      }
+      if (phone) return;
       p[a] = !p[a];
       $(".study").classList.toggle(a === "collapse" ? "collapsed" : "focus");
       save();
@@ -1294,20 +1509,21 @@ document.onclick = async (e) => {
       return l ? openLesson(l) : toast("End of curriculum");
     }
     case "complete":
-      $(".up-next")?.remove();
       prog(current).done = !done(current);
-      deferredLesson = done(current) ? null : current.id;
       completion();
       save();
       return;
     case "cc":
-      if (!phone) return;
       p.captions = p.captions === false;
       b.outerHTML = captionButton();
       icons();
       save();
       return refreshCaptions();
     case "player":
+      if (media) {
+        autoPot = p.autoPot !== false && !!(p.exe || detected);
+        seekAfter = autoPot ? media.currentTime : undefined;
+      }
       mode = mode === "Browser" ? "PotPlayer" : "Browser";
       if (media) prog(current).time = media.currentTime;
       save();
@@ -1487,7 +1703,7 @@ document.onchange = async ({ target: t }) => {
       p.lang = t.value;
       chosen = current.subs.find((s) => s.lang === t.value);
       save();
-      if (phone) {
+      if (phone || media) {
         const lesson = current;
         await captions(lesson);
         if (current === lesson) await refreshCaptions();
@@ -1523,7 +1739,7 @@ document.onchange = async ({ target: t }) => {
   }
 };
 document.onkeydown = (e) => {
-  if (dialog.open || launchPrompt || requestingLaunch) return;
+  if (endBox?.open || dialog.open || launchPrompt || requestingLaunch) return;
   if (e.target.id === "global" && e.key === "Enter") {
     query = e.target.value.trim();
     if (query) {
@@ -1533,7 +1749,8 @@ document.onkeydown = (e) => {
     return;
   }
   if (
-    e.target.matches("input,textarea,select,button") ||
+    e.target.matches("input,textarea,select,[contenteditable=true]") ||
+    (e.target.matches("button,summary") && [" ", "Enter"].includes(e.key)) ||
     e.ctrlKey ||
     e.metaKey
   )
@@ -1543,6 +1760,31 @@ document.onkeydown = (e) => {
     $("#global").focus();
   }
   if (!current) return;
+  if (e.altKey && !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  if (!phone && !e.altKey && !e.repeat) {
+    const action = {
+      c: "cc",
+      b: "bookmark",
+      m: "complete",
+      t: "tab:Transcript",
+      Escape: "back",
+    }[e.key];
+    if (e.key === "k") {
+      e.preventDefault();
+      return showCurriculum();
+    }
+    if (e.key === "/" && $("#cueFind")) {
+      e.preventDefault();
+      $("#cueFind").select();
+      return;
+    }
+    if (action && (!document.fullscreenElement || action === "cc")) {
+      e.preventDefault();
+      return document
+        .querySelector('.study [data-do="' + action + '"]')
+        ?.click();
+    }
+  }
   if (e.altKey && e.key.startsWith("Arrow")) {
     e.preventDefault();
     $('[data-do="' + (e.key === "ArrowRight" ? "next" : "prev") + '"]').click();
@@ -1598,20 +1840,7 @@ function tick() {
     let day = date();
     state.activity[day] = (state.activity[day] || 0) + dt;
     pr.at = now;
-    if (
-      video &&
-      !media &&
-      !phone &&
-      !requestingLaunch &&
-      !launchPrompt &&
-      deferredLesson !== current.id &&
-      native.duration > 0 &&
-      t > native.duration - 1.5 &&
-      !pr.done
-    ) {
-      pr.done = true;
-      completion();
-    }
+
     save(phone ? 250 : 100);
   }
 }
@@ -1650,12 +1879,28 @@ async function poll() {
       native.id &&
       !requestingLaunch &&
       !launchPrompt &&
+      !endBox?.open &&
+      !dialog.open &&
       native.id !== lastNative &&
       native.id !== current.id &&
       Date.now() - openedAt > 1500 &&
       native.state === "2"
     )
-      openLesson(get(native.id));
+      openLesson(get(native.id), undefined, true);
+    if (mode === "PotPlayer" && current && !requestingLaunch && !launchPrompt) {
+      const matched = native.id === current.id;
+      if (matched && native.state === "2")
+        potTail = native.duration > 0 && native.time >= native.duration - 1.5;
+      else if (
+        potTail &&
+        matched &&
+        (native.state === "0" ||
+          (native.state === "1" && native.time >= native.duration - 0.15))
+      ) {
+        potTail = false;
+        videoEnded(current);
+      } else if (!matched) potTail = false;
+    }
     if (!requestingLaunch && !launchPrompt) lastNative = native.id;
     tick();
   } catch (e) {
@@ -1682,36 +1927,13 @@ if (phone) {
   window.playback = (event) => {
     if (!current || current.id !== event.id) return;
     native = phone.status = event;
-    if (event.state === "2" && event.kind !== "ended") $(".up-next")?.remove();
+
     if (event.kind === "failed")
       return toast(
         "Playback unavailable. Check the file is downloaded and compatible.",
       );
     tick();
-    if (event.kind === "ended") {
-      prog(current).done = true;
-      save();
-      completion();
-      if (p.autoplay && neighbor(1)?.kind === "Video") {
-        phone.auto = true;
-        openLesson(neighbor(1));
-      } else {
-        $(".up-next")?.remove();
-        const next = neighbor(1) || course.lessons.find((l) => !done(l));
-        if (next) {
-          $(".lesson").insertAdjacentHTML(
-            "beforeend",
-            btn(
-              "open:" + next.id,
-              "Up next · " + next.name,
-              "arrow-right",
-              "up-next",
-            ),
-          );
-          icons();
-        } else toast("Course completed");
-      }
-    }
+    if (event.kind === "ended") videoEnded(current);
   };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) flush();

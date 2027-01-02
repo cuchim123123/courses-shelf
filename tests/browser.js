@@ -15,8 +15,13 @@ p.on("response", (r) => {
   if (r.status() >= 400 && !checkingDenials)
     errors.push(r.status() + " " + new URL(r.url()).pathname);
 });
-let checkingDenials = false;
+let checkingDenials = false,
+  launches = 0;
 await p.route("**/*", (route) => {
+  if (new URL(route.request().url()).pathname === "/play") {
+    launches++;
+    return route.fulfill({ json: true });
+  }
   if (new URL(route.request().url()).hostname === "127.0.0.1")
     return route.continue();
   errors.push("Unexpected nonlocal request");
@@ -90,6 +95,22 @@ try {
   await open(video);
   await p.waitForSelector(".cues");
   await shot("native");
+  if (lib.detected && lib.state.prefs.autoPot !== false)
+    assert.equal(launches, 1);
+  const grip = await p.locator("#grip").boundingBox();
+  await p.mouse.move(grip.x + 4, grip.y + 90);
+  await p.mouse.down();
+  await p.mouse.move(grip.x - 64, grip.y + 90);
+  await p.mouse.up();
+  assert.ok((await p.locator("#grip").boundingBox()).x < grip.x - 30);
+  await p.keyboard.press("k");
+  assert.ok(
+    await p
+      .locator(".outline .lesson-link.selected")
+      .first()
+      .evaluate((el) => el.matches(":focus")),
+  );
+
   await p.locator(".cues").dispatchEvent("wheel", { deltaY: 140 });
   assert.equal(await p.locator('[data-do="follow"]').textContent(), "Live");
   await p.fill("#cueFind", "unlikely-transcript-string-8391");
@@ -107,6 +128,21 @@ try {
   await p.setViewportSize({ width: 1440, height: 900 });
   await click("player");
   await p.waitForSelector("video");
+  await p.waitForFunction(
+    () =>
+      !document.querySelector("video").paused &&
+      document.querySelector("video").textTracks.length > 0,
+    null,
+    { timeout: 6000 },
+  );
+  await p.selectOption("#speed", { label: "1.75×" });
+  assert.equal(await p.locator("video").evaluate((v) => v.playbackRate), 1.75);
+  const track = () => p.locator("video").evaluate((v) => v.textTracks[0].mode);
+  const original = await track();
+  await click("cc");
+  assert.notEqual(await track(), original);
+  await p.keyboard.press("c");
+  assert.equal(await track(), original);
   await p.locator("video").evaluate(async (v) => {
     v.muted = true;
     await v.play();
@@ -115,6 +151,11 @@ try {
   await p.waitForTimeout(2200);
   await shot("browser");
   assert(await p.locator("video").evaluate((v) => v.currentTime > 12));
+  await p.locator("video").evaluate((v) => (v.currentTime = v.duration - 0.35));
+  await p.waitForSelector(".ended[open]", { timeout: 5000 });
+  await shot("end");
+  await click("end-list");
+  assert.ok(await p.locator(".workspace .selected.lesson-link").isVisible());
   await click("newnote");
   await p.fill("#text", "**Persistence test**");
   await click("close");

@@ -159,6 +159,10 @@ async function smoke() {
   if (lessons[0].file.ext === "wav") {
     for (let i = 0; i < 80 && !(device.status?.duration > 3); i++)
       await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 40 && !(device.status?.time > 0.1); i++)
+      await new Promise((r) => setTimeout(r, 100));
+    check(device.status?.time > 0.1, "Automatic playback");
+    await call("pause");
     await call("seek", { time: 1.25 });
     for (let i = 0; i < 80 && !(device.status?.time > 1); i++)
       await new Promise((r) => setTimeout(r, 100));

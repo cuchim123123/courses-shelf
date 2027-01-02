@@ -454,22 +454,6 @@
   }
 }
 
-.iphone .video-study .up-next {
-  display: block;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  text-align: left;
-  width: 100%;
-  background: var(--tint);
-  color: var(--accent);
-  margin-top: 4px;
-  font-weight: 600;
-}
-.iphone .up-next svg {
-  vertical-align: middle;
-  margin-right: 6px;
-}
 .iphone .hero p,
 .iphone .hero h2 {
   overflow-wrap: anywhere;
@@ -490,4 +474,122 @@
 }
 .iphone .library-page #find {
   background: var(--panel);
+}
+
+.iphone .course-tab {
+  display: none;
+}
+.iphone.split .course-tab {
+  display: flex;
+}
+.iphone.split .tabs button {
+  font-size: 13px;
+  padding: 6px 3px;
+}
+.iphone.split .video-study.show-course .side {
+  display: contents;
+}
+.iphone.split .show-course .workspace {
+  background: var(--panel);
+}
+.iphone.split .show-course .tabs {
+  margin: 4px 8px;
+  flex: none;
+}
+.iphone.split .show-course #panel {
+  display: none;
+}
+.iphone.split .show-course .workspace > .outline {
+  display: block;
+  order: 3;
+  min-height: 90px;
+  max-height: none;
+  flex: 1;
+  width: 100%;
+  padding: 5px 12px 20px;
+  border: none;
+}
+.iphone.split .show-course .course-progress h3 {
+  font-size: 15px;
+}
+.iphone .outline .lesson-link {
+  font-size: 15px;
+  min-height: 46px;
+}
+.iphone .outline .subsection {
+  font-size: 15px;
+}
+.iphone .outline .module summary {
+  font-size: 16px;
+}
+.iphone .ended > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.iphone .ended .primary {
+  grid-column: span 2;
+}
+.iphone .ended button {
+  padding: 7px;
+}
+.iphone .ended p {
+  max-height: 17dvh;
+  overflow: auto;
+}
+.iphone .course-sheet {
+  padding-top: 4px;
+}
+.iphone dialog[open]::before {
+  content: "";
+  display: block;
+  background: var(--muted);
+  border-radius: 4px;
+  width: 38px;
+  height: 4px;
+  margin: 7px auto;
+  flex: none;
+}
+.iphone dialog:has(.course-sheet):not([open]) {
+  display: none;
+}
+.iphone .video-study .lesson h2 {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+@media (max-width: 354px) {
+  .iphone .study header {
+    padding-inline: 3px;
+  }
+  .iphone .study header .completion {
+    padding-inline: 5px;
+  }
+  .iphone .video-study .lesson #speed {
+    width: 80px;
+  }
+  .iphone .lesson select {
+    min-width: 0;
+  }
+}
+
+.iphone .tabs button {
+  transition: none;
+}
+.iphone.split .show-course .course-progress > div:first-child {
+  display: none;
+}
+.iphone.split .show-course .course-progress .bar {
+  margin: 1px 0 4px;
+}
+.iphone.split .show-course .course-progress small {
+  margin: 0 0 4px;
+}
+.iphone .study header button:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (max-height: 390px) {
+  .iphone.split .show-course .lesson h2 {
+    -webkit-line-clamp: 1;
+  }
 }
